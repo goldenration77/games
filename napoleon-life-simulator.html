@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Napoleon's Life Simulator — SJR's Stickman Edition</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#0b0e13;color:#e9e2cf;overflow:hidden;
+    font-family:Georgia,'Times New Roman',serif;user-select:none;-webkit-user-select:none}
+  #app{height:100%;display:flex;flex-direction:column;max-width:900px;margin:0 auto;
+    background:#10141b;box-shadow:0 0 60px rgba(0,0,0,.7)}
+
+  header{padding:8px 14px 6px;border-bottom:1px solid #2a3140;background:#0d1118;flex:0 0 auto}
+  #yearLine{display:flex;justify-content:space-between;align-items:baseline;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;letter-spacing:.12em;color:#e9c46a}
+  #yearLine b{color:#f6e7bd;font-size:14px}
+  #stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+  .stat{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;letter-spacing:.08em;color:#8d9aab}
+  .stat .lab{display:flex;justify-content:space-between}
+  .stat .lab i{font-style:normal;color:#d9cfae}
+  .bar{height:5px;background:#1d2430;border-radius:3px;margin-top:3px;overflow:hidden}
+  .bar > span{display:block;height:100%;width:0;border-radius:3px;transition:width .45s cubic-bezier(.2,.8,.2,1)}
+  #bMil span{background:#6fb1ff}
+  #bPol span{background:#c79bff}
+  #bRep span{background:#e9c46a}
+  #bHp  span{background:#7ad98a}
+
+  #sceneWrap{position:relative;flex:0 0 auto;background:#000}
+  canvas{display:block;width:100%;aspect-ratio:900/380;height:auto}
+
+  #panel{flex:1 1 auto;overflow-y:auto;padding:14px 18px 22px;display:flex;flex-direction:column;gap:10px}
+  #ptitle{margin:0;font-size:clamp(17px,2.6vw,24px);color:#f4e6bd;letter-spacing:.02em;line-height:1.2}
+  #ptext{margin:0;font-size:clamp(13px,1.8vw,16px);line-height:1.55;color:#c9d2dd}
+  #choices{display:flex;flex-direction:column;gap:8px;margin-top:4px;order:2}
+  #deltas{order:1}
+  #ptitle{order:0}
+  #ptext{order:0}
+  .choice{display:flex;align-items:center;gap:10px;width:100%;text-align:left;cursor:pointer;
+    background:#161d28;border:1px solid #2f3a4c;border-radius:10px;padding:11px 14px;color:#e4dcc4;
+    font-family:inherit;font-size:clamp(12px,1.7vw,15px);line-height:1.35;transition:background .12s,border-color .12s,transform .08s}
+  .choice:hover{background:#1d2735;border-color:#e9c46a}
+  .choice:active{transform:translateY(1px)}
+  .choice .num{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#e9c46a;
+    border:1px solid #4a4326;border-radius:5px;padding:1px 6px;flex:0 0 auto}
+  .choice .req{margin-left:auto;font-family:ui-monospace,Menlo,monospace;font-size:10px;
+    color:#c98a6a;letter-spacing:.06em;flex:0 0 auto}
+  .choice[disabled]{opacity:.38;cursor:not-allowed;border-style:dashed}
+  .choice[disabled]:hover{background:#161d28;border-color:#2f3a4c}
+  #deltas{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+  .delta{font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.06em;
+    border-radius:5px;padding:2px 7px;background:#1b2330;border:1px solid #2c3a4d}
+  .delta.up{color:#8ce09a;border-color:#2f5a3b}
+  .delta.down{color:#ff8f7a;border-color:#5a3230}
+  #quote{margin:2px 0 0;padding:7px 12px;border-left:3px solid #e9c46a;background:rgba(233,196,106,.07);
+    border-radius:0 8px 8px 0;font-style:italic;color:#f2e5c0;font-size:clamp(12px,1.55vw,15px);line-height:1.45;order:0}
+  #quote cite{display:block;margin-top:3px;font-style:normal;font-family:ui-monospace,Menlo,monospace;
+    font-size:10px;letter-spacing:.1em;color:#c9a24a}
+  #quote.off{display:none}
+  .hbtns{display:flex;align-items:center;gap:6px}
+  .hbtn{cursor:pointer;background:#141a22;color:#c9b98a;border:1px solid #3a3324;border-radius:6px;
+    padding:2px 7px;font:inherit;font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.08em}
+  .hbtn:hover{background:#1d2530;border-color:#e9c46a}
+  .hbtn.off{color:#6c7887;border-color:#2a3140}
+  #continue{pointer-events:auto;cursor:pointer;align-self:flex-start;margin-top:6px;
+    background:linear-gradient(#e9c46a,#c9a24a);color:#1a1408;border:0;border-radius:10px;
+    padding:11px 26px;font:inherit;font-weight:700;font-size:14px;letter-spacing:.12em}
+  #continue:hover{filter:brightness(1.08)}
+
+  #overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 40%,rgba(16,21,17,.97),rgba(3,5,8,.995));z-index:20;padding:20px}
+  #overlay .card{max-width:560px;text-align:center;padding:8px}
+  #portrait{display:block;margin:0 auto 12px;width:min(50vw,196px);height:auto;aspect-ratio:300/340;border-radius:10px;
+    box-shadow:0 0 0 2px #4a4326, 0 10px 30px rgba(0,0,0,.5)}
+  #overlay h1{font-size:clamp(22px,4.6vw,40px);letter-spacing:.08em;color:#f4e6bd;margin:0 0 6px;
+    text-shadow:0 0 26px rgba(233,196,106,.3)}
+  #overlay .tag{font-family:ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.3em;color:#e9c46a;margin:0 0 18px}
+  #overlay p{color:#b9c5d2;font-size:clamp(12px,1.7vw,15px);line-height:1.6;margin:0 0 12px}
+  #overlay button{cursor:pointer;background:linear-gradient(#e9c46a,#c9a24a);color:#1a1408;border:0;
+    border-radius:10px;padding:13px 30px;font:inherit;font-weight:700;font-size:15px;letter-spacing:.12em}
+  #overlay button:hover{filter:brightness(1.08)}
+  #overlay .rank{font-size:clamp(18px,3vw,28px);color:#f4e6bd;letter-spacing:.08em;margin:10px 0 6px}
+  #overlay .legacy{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#e9c46a;letter-spacing:.1em}
+  #overlay .final{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#8d9aab;letter-spacing:.08em;margin-top:12px}
+  #overlay .foot{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#6c7887;margin-top:14px;letter-spacing:.06em}
+  @media (max-width:520px){ #panel{padding:12px 13px 18px} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div id="yearLine">
+      <span><b id="hYear">1769</b> &nbsp;<span id="hPlace">Ajaccio</span></span>
+      <span class="hbtns">
+        <button class="hbtn" id="btnSound" type="button">SOUND ON</button>
+        <button class="hbtn" id="btnVoice" type="button">VOICE ON</button>
+        <span id="hAge">AGE 0</span>
+      </span>
+    </div>
+    <div id="stats">
+      <div class="stat"><div class="lab"><span>MILITARY</span><i id="vMil">20</i></div><div class="bar" id="bMil"><span></span></div></div>
+      <div class="stat"><div class="lab"><span>POLITICS</span><i id="vPol">15</i></div><div class="bar" id="bPol"><span></span></div></div>
+      <div class="stat"><div class="lab"><span>REPUTATION</span><i id="vRep">25</i></div><div class="bar" id="bRep"><span></span></div></div>
+      <div class="stat"><div class="lab"><span>HEALTH</span><i id="vHp">90</i></div><div class="bar" id="bHp"><span></span></div></div>
+    </div>
+  </header>
+
+  <div id="sceneWrap"><canvas id="scene"></canvas></div>
+
+  <section id="panel">
+    <h2 id="ptitle">A Corsican childhood</h2>
+    <p id="ptext">Loading…</p>
+    <blockquote id="quote" class="off"><span id="qtext"></span><cite id="qby"></cite></blockquote>
+    <div id="choices"></div>
+    <div id="deltas"></div>
+  </section>
+</div>
+
+<div id="overlay"><div class="card" id="card"></div></div>
+
+<script>
+'use strict';
+(function(){
+/* =========================================================================
+   NAPOLEON'S LIFE SIMULATOR — SJR's Stickman Edition
+   One life, 1769–1821, one choice at a time. All dials live in TUNE.
+   ========================================================================= */
+const TUNE = {
+  start: { mil: 20, pol: 15, rep: 25, hp: 90 },
+  legacy: { mil: 0.35, pol: 0.25, rep: 0.40 },   // weights of the final score
+  winLegacy: 65,                                   // reach 1821 with at least this
+  maxStat: 100,
+  lifeCardEvery: 3,                                // a "life" card after every Nth chapter
+  reactTime: 0.9,                                  // seconds the stickman cheers after a choice
+  birth: 1769,
+  musicVol: 0.55,                                  // background music level (0-1)
+  sfxVol: 0.60,                                    // sound effect level (0-1)
+  ttsRate: 1.02,                                   // speech speed (a fast, peevish delivery)
+  ttsPitch: 1.85,                                  // speech pitch — high and shrill, like the Emperor in a temper
+};
+
+
+/* =========================================================================
+   AUDIO — everything is synthesised with WebAudio, nothing is loaded.
+   One theme per act of the life; the quote is read by the browser's TTS.
+   ========================================================================= */
+const MUSIC = {
+  corsica:   { bpm:72,  root:57, scale:[0,2,3,5,7,9,10], prog:[0,3,0,4], pad:'sine',     lead:'triangle', bass:'sine',     drums:0,
+               melody:[4,-1,5,4, 3,-1,2,-1, 0,-1,2,3, 4,-1,-1,-1] },
+  school:    { bpm:84,  root:55, scale:[0,2,4,5,7,9,11], prog:[0,3,4,0], pad:'sine',     lead:'triangle', bass:'sine',     drums:0,
+               melody:[0,2,4,2, 0,2,4,5, 4,2,0,-1, 2,4,2,-1] },
+  revolution:{ bpm:104, root:55, scale:[0,2,3,5,7,8,10], prog:[0,5,3,4], pad:'triangle', lead:'square',   bass:'triangle', drums:2,
+               melody:[0,-1,3,5, 7,-1,5,3, 2,-1,3,5, 4,-1,-1,-1] },
+  italy:     { bpm:112, root:55, scale:[0,2,4,5,7,9,11], prog:[0,3,4,0], pad:'triangle', lead:'square',   bass:'triangle', drums:2,
+               melody:[4,4,5,4, 2,2,3,2, 0,2,4,5, 4,-1,-1,-1] },
+  egypt:     { bpm:88,  root:52, scale:[0,1,3,5,7,8,10], prog:[0,1,0,3], pad:'sine',     lead:'triangle', bass:'sine',     drums:1,
+               melody:[0,1,3,1, 0,-1,3,5, 4,3,1,0, -1,-1,-1,-1] },
+  empire:    { bpm:92,  root:51, scale:[0,2,4,5,7,9,11], prog:[0,3,4,0], pad:'triangle', lead:'square',   bass:'triangle', drums:2,
+               melody:[0,4,7,4, 5,4,2,0, 4,7,9,7, 4,-1,-1,-1] },
+  russia:    { bpm:66,  root:57, scale:[0,2,3,5,7,8,10], prog:[0,5,3,4], pad:'sine',     lead:'triangle', bass:'sine',     drums:0,
+               melody:[7,5,4,3, 2,-1,3,-1, 5,4,3,2, 0,-1,-1,-1] },
+  elba:      { bpm:60,  root:50, scale:[0,2,3,5,7,8,10], prog:[0,4,0,3], pad:'sine',     lead:'sine',     bass:'sine',     drums:0,
+               melody:[-1,-1,4,-1, -1,3,-1,-1, 2,-1,-1,-1, 0,-1,-1,-1] },
+  sthelena:  { bpm:56,  root:48, scale:[0,2,3,5,7,8,10], prog:[0,5,4,0], pad:'sine',     lead:'triangle', bass:'sine',     drums:0,
+               melody:[4,-1,5,4, 3,-1,2,-1, 0,-1,2,3, 4,-1,-1,-1] }
+};
+
+const AUDIO = { ctx:null, master:null, musicBus:null, sfxBus:null, on:true, voice:true,
+                theme:null, step:0, next:0, timer:null };
+
+function ensureAudio(){
+  if (AUDIO.ctx){
+    if (AUDIO.ctx.state === 'suspended'){ try { AUDIO.ctx.resume(); } catch(e){} }
+    return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try {
+    AUDIO.ctx = new AC();
+    AUDIO.master = AUDIO.ctx.createGain(); AUDIO.master.gain.value = 1;
+    AUDIO.master.connect(AUDIO.ctx.destination);
+    AUDIO.musicBus = AUDIO.ctx.createGain(); AUDIO.musicBus.gain.value = TUNE.musicVol;
+    AUDIO.musicBus.connect(AUDIO.master);
+    AUDIO.sfxBus = AUDIO.ctx.createGain(); AUDIO.sfxBus.gain.value = TUNE.sfxVol;
+    AUDIO.sfxBus.connect(AUDIO.master);
+    if (!AUDIO.timer) AUDIO.timer = setInterval(musicTick, 60);
+    AUDIO.next = AUDIO.ctx.currentTime + 0.08;
+  } catch(e){ AUDIO.ctx = null; }
+}
+
+const midi = m => 440 * Math.pow(2, (m - 69) / 12);
+function scaleNote(th, deg){
+  const n = th.scale.length;
+  const oct = Math.floor(deg / n);
+  const idx = ((deg % n) + n) % n;
+  return th.root + th.scale[idx] + 12 * oct;
+}
+function tone(bus, f, t0, dur, type, vol, slide){
+  if (!AUDIO.ctx) return;
+  const o = AUDIO.ctx.createOscillator(), g = AUDIO.ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(bus);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function noiseHit(bus, t0, dur, vol, cut){
+  if (!AUDIO.ctx) return;
+  const n = Math.max(1, Math.floor(AUDIO.ctx.sampleRate * dur));
+  const buf = AUDIO.ctx.createBuffer(1, n, AUDIO.ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i=0;i<n;i++) d[i] = (Math.random()*2-1) * (1 - i/n);
+  const src = AUDIO.ctx.createBufferSource(); src.buffer = buf;
+  const f = AUDIO.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut || 1500;
+  const g = AUDIO.ctx.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(bus);
+  src.start(t0);
+}
+
+function musicTick(){
+  if (!AUDIO.ctx || !AUDIO.on || !AUDIO.theme) return;
+  const th = MUSIC[AUDIO.theme];
+  if (!th) return;
+  const now = AUDIO.ctx.currentTime;
+  const stepDur = 30 / th.bpm;                 // one eighth note
+  if (AUDIO.next < now) AUDIO.next = now + 0.05;
+  let guard = 0;
+  while (AUDIO.next < now + 0.25 && guard++ < 16){
+    const st = AUDIO.step, t = AUDIO.next;
+    const bar = Math.floor(st / 8) % th.prog.length;
+    const rootDeg = th.prog[bar];
+    if (st % 8 === 0){
+      [0,2,4].forEach(d => tone(AUDIO.musicBus, midi(scaleNote(th, rootDeg + d)), t, stepDur*8, th.pad, 0.030));
+    }
+    if (st % 4 === 0){
+      tone(AUDIO.musicBus, midi(scaleNote(th, rootDeg - 7)), t, stepDur*3, th.bass, 0.10);
+    }
+    const m = th.melody[st % th.melody.length];
+    if (m >= 0) tone(AUDIO.musicBus, midi(scaleNote(th, m + 7)), t, stepDur*2.2, th.lead, 0.075);
+    if (th.drums){
+      if (st % 4 === 0) tone(AUDIO.musicBus, 52, t, 0.16, 'sine', 0.16, 30);
+      if (th.drums > 1 && st % 4 === 2) noiseHit(AUDIO.musicBus, t, 0.08, 0.05, 2600);
+    }
+    AUDIO.step++; AUDIO.next += stepDur;
+  }
+}
+function setMusic(name){
+  if (AUDIO.theme === name) return;
+  AUDIO.theme = name;
+  AUDIO.step = 0;
+  if (AUDIO.ctx) AUDIO.next = AUDIO.ctx.currentTime + 0.08;
+}
+function sfx(kind){
+  if (!AUDIO.ctx || !AUDIO.on) return;
+  const t = AUDIO.ctx.currentTime + 0.01, B = AUDIO.sfxBus;
+  switch (kind){
+    case 'click':  tone(B, 520, t, 0.06, 'square', 0.10, 720); break;
+    case 'up':     tone(B, 660, t, 0.10, 'triangle', 0.16); tone(B, 880, t + 0.08, 0.16, 'triangle', 0.16); break;
+    case 'down':   tone(B, 520, t, 0.12, 'triangle', 0.16); tone(B, 330, t + 0.09, 0.22, 'triangle', 0.16); break;
+    case 'page':   noiseHit(B, t, 0.25, 0.06, 1200); tone(B, 300, t, 0.08, 'sine', 0.07); break;
+    case 'cannon': noiseHit(B, t, 0.5, 0.28, 300); tone(B, 70, t, 0.5, 'sine', 0.2, 28); break;
+    case 'cheer':  noiseHit(B, t, 0.9, 0.10, 1400); break;
+    case 'win':    [523,659,784,1047].forEach((f,i) => tone(B, f, t + i*0.12, 0.30, 'triangle', 0.16)); break;
+    case 'lose':   [392,330,262,196].forEach((f,i) => tone(B, f, t + i*0.16, 0.42, 'sine', 0.16)); break;
+    case 'quote':  tone(B, 880, t, 0.25, 'sine', 0.06); tone(B, 1320, t + 0.10, 0.30, 'sine', 0.04); break;
+    case 'hoof':   noiseHit(B, t, 0.07, 0.12, 700); noiseHit(B, t + 0.13, 0.06, 0.09, 550);
+                   noiseHit(B, t + 0.28, 0.06, 0.07, 450); break;
+  }
+}
+
+/* ------------------------------------------------------------------- TTS */
+let ttsVoice = null;
+function pickVoice(){
+  if (!('speechSynthesis' in window)) return null;
+  let vs = [];
+  try { vs = speechSynthesis.getVoices() || []; } catch(e){}
+  if (!vs.length) return null;
+  return vs.find(v => /^fr/i.test(v.lang) && /male|thomas|paul|henri|nicolas|guillaume/i.test(v.name))
+      || vs.find(v => /^fr/i.test(v.lang))            // a French voice gives the accent
+      || vs.find(v => /en[-_]GB/i.test(v.lang) && /male|daniel|george|arthur|oliver/i.test(v.name))
+      || vs.find(v => /en[-_]GB/i.test(v.lang))
+      || vs.find(v => /^en/i.test(v.lang))
+      || vs[0] || null;
+}
+
+/* Napoleon does not say one short sentence when six long ones will do. Every
+   spoken line is a grand, run-on proclamation wrapped around the quote. */
+const SPEECH_OPEN = [
+  'Citizens of France, soldiers of the Grand Army, and all who would hear the words of a man who was born to command: in the year {year}, at {place}, I spoke these very words, and I speak them again to you now —',
+  'Attend, all ye who would know what destiny looks like when it puts on a coat and a hat: in the year {year}, at {place}, these words left my lips, and they have never since left the memory of Europe —',
+  'Let it be written in letters of fire upon the pages of history, for I am a man who has seen the world bend beneath the weight of his own ambition: in the year {year}, at {place}, I did proclaim —'
+];
+const SPEECH_CLOSE = [
+  ' So it was spoken, so it shall be remembered, and so it shall echo through the centuries until the last man who ever heard my name has gone quietly to dust.',
+  ' Mark it well, for the words of a man like me outlive the battles that carried them, the crowns that crowned them, and the empires that buried them.',
+  ' Such were my words then, such they remain today, and such they shall be when the world that heard them has ceased to be the world it was.'
+];
+function speechFor(c, i){
+  const q = c.quote ? c.quote.text : c.text;
+  const by = c.quote && c.quote.by ? c.quote.by : '';
+  const open = SPEECH_OPEN[i % SPEECH_OPEN.length].replace('{year}', c.year).replace('{place}', c.place);
+  return open + ' ' + q + (by ? ' — ' + by + '.' : '') + SPEECH_CLOSE[i % SPEECH_CLOSE.length];
+}
+if ('speechSynthesis' in window){
+  try {
+    ttsVoice = pickVoice();
+    if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { ttsVoice = pickVoice(); });
+  } catch(e){}
+}
+function speak(text){
+  if (!AUDIO.voice || !text || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if (ttsVoice) u.voice = ttsVoice;
+    u.lang = (ttsVoice && ttsVoice.lang) || 'en-GB';
+    u.rate = TUNE.ttsRate; u.pitch = TUNE.ttsPitch; u.volume = 1;
+    speechSynthesis.speak(u);
+  } catch(e){}
+}
+function hush(){ try { if ('speechSynthesis' in window) speechSynthesis.cancel(); } catch(e){} }
+
+/* ---------------------------------------------------------------- chapters
+   Each choice: label, optional req (min stat), eff (stat deltas), out (result line).
+   Add or edit freely — the game reads this table. */
+const CHAPTERS = [
+{"year": 1769, "place": "Ajaccio, Corsica", "scene": "corsica", "pose": "stand", "music": "corsica", "quote": {"text": "I was born when my country was dying.", "by": "attributed to Napoleon, on Corsica"}, "title": "A son of Corsica", "text": "15 August 1769. A year after France buys Corsica, Carlo Buonaparte's second son is born in a narrow street. The family is noble, proud and broke.", "choices": [{"label": "Run wild with the fishermen and the goats", "eff": {"hp": 4, "rep": 1}, "out": "You learn the sea, the hills, and how to fall without breaking."}, {"label": "Listen to the old men talk of Paoli's war", "eff": {"rep": 4, "pol": 2, "hp": -1}, "out": "Corsica, you learn, was free once. You do not forget it."}, {"label": "Learn letters and numbers at the town school", "eff": {"pol": 4, "mil": 2, "hp": -1}, "out": "You read faster than the priest likes, and you count everything."}]},
+{"year": 1779, "place": "Brienne, France", "scene": "brienne", "pose": "march", "music": "school", "quote": {"text": "Ability is nothing without opportunity.", "by": "attributed to Napoleon"}, "title": "A poor Corsican among rich cadets", "text": "Ten years old, a scholarship, a patched coat and an accent the other boys imitate. The school at Brienne is cold, and the food is worse.", "choices": [{"label": "Win them over with jokes and stories", "eff": {"pol": 5, "rep": 2, "hp": -1}, "out": "By spring you have friends, debts, and a reputation for charm."}, {"label": "Out-work them in mathematics and gunnery", "eff": {"mil": 5, "pol": 1, "hp": -2}, "out": "First in the class. They stop laughing in the second term."}, {"label": "Duel the boy who mocks your accent", "eff": {"rep": 4, "hp": -4, "mil": 2}, "out": "You lose a little blood and all of the mockery."}]},
+{"year": 1785, "place": "Paris", "scene": "paris", "pose": "stand", "music": "school", "quote": {"text": "There is nothing more difficult, and therefore more precious, than to be able to decide.", "by": "attributed to Napoleon"}, "title": "Choose your arm", "text": "You graduate as a second lieutenant, sixteen years old. The army offers three roads, and the road decides what kind of war you fight.", "choices": [{"label": "Artillery — the mathematics of war", "eff": {"mil": 6, "pol": 1}, "out": "Guns, angles, powder. You will never be without a cannon again."}, {"label": "Infantry — the line and the drum", "eff": {"mil": 3, "rep": 1, "hp": 1}, "out": "You learn how men stand still while being shot at."}, {"label": "Cavalry — glory and a plumed helmet", "eff": {"rep": 5, "hp": -2, "mil": 2}, "out": "You learn the charge, and how fast a horse breaks a line."}]},
+{"year": 1789, "place": "Ajaccio, Corsica", "scene": "corsica", "pose": "stand", "music": "revolution", "quote": {"text": "A revolution is an idea which has found its bayonets.", "by": "attributed to Napoleon"}, "title": "The Revolution reaches the island", "text": "Paris has torn up its old world and the news takes six weeks to arrive. Corsica is suddenly full of clubs, pamphlets and volunteers.", "choices": [{"label": "Join the Jacobin club", "eff": {"pol": 5, "rep": 3, "hp": -2}, "out": "You argue all night in a hot room and wake up a politician."}, {"label": "Write a pamphlet for Corsican liberty", "eff": {"pol": 5, "rep": -3, "hp": -2}, "out": "It is printed in three towns. One of them is not on your side."}, {"label": "Keep your head down and drill your battery", "eff": {"mil": 4, "hp": 1}, "out": "While others talk, your gunners learn to load in twenty seconds."}]},
+{"year": 1792, "place": "Ajaccio, then Paris", "scene": "paris", "pose": "stand", "music": "revolution", "quote": {"text": "In politics, stupidity is not a handicap.", "by": "attributed to Napoleon"}, "title": "Choose a country", "text": "Paoli wants Corsica for the Corsicans and has turned against France. Your family has thrown in with the French. The island is splitting in two.", "choices": [{"label": "Stay loyal to Corsica", "eff": {"rep": 2, "pol": -3, "hp": 1}, "out": "You keep the island's love and lose the French career."}, {"label": "Keep out of it and go back to your guns", "eff": {"mil": 4, "hp": -1}, "out": "You let the politicians fight, and you keep your battery."}, {"label": "Break with Paoli and stand with France", "eff": {"rep": 4, "pol": 3, "hp": -2}, "out": "You leave the island for good, with a French uniform and a price on your head."}]},
+{"year": 1793, "place": "Toulon", "scene": "toulon", "pose": "cheer", "music": "revolution", "quote": {"text": "Victory belongs to the most persevering.", "by": "attributed to Napoleon"}, "title": "The siege of Toulon", "text": "A British fleet holds the harbour and the siege is going nowhere. One hill, one battery, and the whole thing turns. The general is not sure the hill can be taken.", "choices": [{"label": "Wait for orders from headquarters", "eff": {"hp": 1, "rep": -3}, "out": "The orders arrive three days late, from someone who took the credit."}, {"label": "Lead the assault on the hill yourself", "eff": {"mil": 6, "rep": 5, "hp": -4}, "out": "You are wounded in the thigh and promoted within a week."}, {"label": "Send the men up and direct the guns", "eff": {"mil": 4, "rep": 3, "hp": -2}, "out": "The hill falls. So does the harbour. Your name is read out in Paris."}]},
+{"year": 1794, "place": "Paris", "scene": "paris", "pose": "stand", "music": "revolution", "quote": {"text": "A leader is a dealer in hope.", "by": "attributed to Napoleon"}, "title": "The fall of Robespierre", "text": "Robespierre is dead and his friends are being arrested. You were his friend too — the Committee of Public Safety has a list with your name on it.", "choices": [{"label": "Argue your case to the Convention in person", "eff": {"pol": 5, "rep": 2, "hp": -3}, "out": "You talk for two hours and walk out a free man with a reputation for nerve."}, {"label": "Beg the officers who arrest you for a day's grace", "eff": {"hp": 1, "pol": -3}, "out": "You are lucky. The men who could not beg were not."}, {"label": "Lie low and burn your papers", "eff": {"hp": 3, "rep": -2}, "out": "Three weeks in a room with the shutters closed. Nobody comes for you."}]},
+{"year": 1795, "place": "Paris", "scene": "paris", "pose": "stand", "music": "revolution", "quote": {"text": "A man will fight harder for his interests than for his rights.", "by": "attributed to Napoleon"}, "title": "Thirteen Vendemiaire", "text": "Twenty thousand royalists are marching on the Convention. You have the guns and one order: protect the government. There are families in that crowd.", "choices": [{"label": "Refuse to fire on French citizens", "eff": {"pol": -4, "hp": 2}, "out": "You keep your hands clean and lose the command."}, {"label": "Load the guns with grapeshot", "eff": {"rep": 6, "pol": 4, "hp": -2}, "out": "The street is cleared in fifteen minutes. Paris remembers your name."}, {"label": "Try to talk the crowd down", "eff": {"pol": 5, "rep": 2, "hp": -2}, "out": "You stand between the guns and the mob, and both sides listen."}]},
+{"year": 1796, "place": "Northern Italy", "scene": "italy", "pose": "march", "music": "italy", "quote": {"text": "Soldiers, you are naked, you are starving; the government owes you much and can give you nothing.", "by": "Proclamation to the Army of Italy, 1796"}, "title": "The army of Italy", "text": "Your army is barefoot, hungry and outnumbered. The road to Milan is open only if you move faster than anyone believes you can.", "choices": [{"label": "Live off the land and march fast", "eff": {"mil": 5, "rep": -3, "hp": -3}, "out": "You are in Milan in a month. The peasants will remember it longer."}, {"label": "Wait for the supply train", "eff": {"hp": 2, "mil": -2}, "out": "You arrive late, fed and behind the enemy."}, {"label": "Take the bridge at Lodi at the head of the column", "eff": {"rep": 5, "mil": 3, "hp": -4}, "out": "Grapeshot, a bridge, and a legend that will be printed on every wall."}], "mount": true},
+{"year": 1797, "place": "Campo Formio", "scene": "italy", "pose": "stand", "music": "italy", "quote": {"text": "Never interrupt your enemy when he is making a mistake.", "by": "attributed to Napoleon"}, "title": "The treaty you sign yourself", "text": "You have beaten Austria in the field. The Directory sends instructions from Paris; you have a pen, a map of Italy, and a different idea.", "choices": [{"label": "Send the treasure home to the Treasury", "eff": {"pol": 3, "mil": 2, "hp": 1}, "out": "The Directory has money for the first time in years, and a reason to love you."}, {"label": "Sign your own peace at Campo Formio", "eff": {"pol": 5, "rep": 3, "hp": -2}, "out": "You hand Europe a treaty nobody in Paris wrote. They are furious, and they sign."}, {"label": "Send the map to Paris and obey the instructions", "eff": {"pol": 2, "mil": -2}, "out": "You do exactly what you are told, and Italy gets smaller."}]},
+{"year": 1798, "place": "Egypt", "scene": "egypt", "pose": "stand", "music": "egypt", "quote": {"text": "Soldiers, from the top of these pyramids, forty centuries look down upon you.", "by": "Proclamation, Egypt, 1798"}, "title": "The pyramids and the plague", "text": "You have the pyramids in view and no fleet behind you — Nelson burnt it at Aboukir. The plague is in the camp and the men are writing letters home.", "choices": [{"label": "March on Syria and Acre", "eff": {"mil": 3, "hp": -4, "rep": -2}, "out": "The walls hold, the fever wins, and you walk home with what is left."}, {"label": "Discipline the army, bury the dead, hold Egypt", "eff": {"mil": 5, "rep": 3, "hp": -3}, "out": "You rule the Nile for a year and the world watches you do it."}, {"label": "Slip home to France and leave the army", "eff": {"pol": 4, "rep": -5, "hp": 2}, "out": "You are in Paris in a week. Half the army calls it desertion."}], "mount": true},
+{"year": 1799, "place": "Paris", "scene": "coup", "pose": "cheer", "music": "empire", "quote": {"text": "Citizens, the Revolution is fixed on the principles with which it began. It is finished.", "by": "Proclamation, December 1799"}, "title": "The eighteenth of Brumaire", "text": "The Directory is corrupt and the country wants a strong man. Soldiers in the hall, deputies in the garden: one afternoon decides who runs France.", "choices": [{"label": "Go back to the army", "eff": {"mil": 4, "rep": 2}, "out": "You leave politics to the politicians, and the politics to rot."}, {"label": "Seize power — the coup of 18 Brumaire", "eff": {"pol": 6, "rep": 4, "hp": -3}, "out": "The deputies are carried out. You are First Consul before dinner."}, {"label": "Back the Directory", "eff": {"pol": -3, "hp": 2}, "out": "You keep your oath. The government falls anyway."}]},
+{"year": 1800, "place": "Marengo, Italy", "scene": "camp", "pose": "march", "music": "empire", "quote": {"text": "An army marches on its stomach.", "by": "attributed to Napoleon"}, "title": "Marengo: a battle lost, then won", "text": "By the afternoon the French army is giving way. Desaix's corps is two hours away and the Austrians think they have won.", "choices": [{"label": "Order a general retreat", "eff": {"hp": 2, "rep": -3}, "out": "You save the army and lose Italy for a season."}, {"label": "Ride to the front and rally the broken regiments", "eff": {"rep": 5, "mil": 3, "hp": -4}, "out": "You stand in the shot with the colours and the line turns around."}, {"label": "Hold the line until Desaix arrives", "eff": {"mil": 6, "rep": 4, "hp": -4}, "out": "He arrives at five o'clock. By seven the battle has changed its name."}], "mount": true},
+{"year": 1801, "place": "Paris", "scene": "cathedral", "pose": "stand", "music": "empire", "quote": {"text": "There are only two forces in the world: the sword and the spirit. In the long run the sword is always conquered by the spirit.", "by": "attributed to Napoleon"}, "title": "The Concordat", "text": "Ten years of revolution have left France at war with its own priests. The Pope offers a bargain: the Church in France, under the state.", "choices": [{"label": "Refuse — the state needs no Pope", "eff": {"pol": -3, "rep": 2, "hp": 1}, "out": "The churches stay empty and the royalists stay busy."}, {"label": "Sign the Concordat", "eff": {"pol": 5, "rep": 3, "hp": -1}, "out": "The bells ring again and the priests pray for the Consulate."}, {"label": "Keep the bishops but not the Pope", "eff": {"pol": 3, "rep": -1}, "out": "A compromise that pleases nobody and holds anyway."}]},
+{"year": 1802, "place": "Paris", "scene": "paris", "pose": "stand", "music": "empire", "quote": {"text": "A soldier will fight long and hard for a bit of coloured ribbon.", "by": "attributed to Napoleon"}, "title": "The Legion of Honour", "text": "You want a medal for every man who has fought for France. The republicans in the Tribunate say it is a toy for aristocrats.", "choices": [{"label": "Make yourself Consul for life while you are at it", "eff": {"pol": 5, "rep": 2, "hp": -2}, "out": "The vote is 3.5 million to 8. You are now a man who cannot be voted out."}, {"label": "Create the Legion of Honour", "eff": {"rep": 5, "pol": 3, "hp": -1}, "out": "A ribbon on a coat. Men will fight for it for a hundred years."}, {"label": "Drop the idea", "eff": {"pol": 1, "rep": -2}, "out": "The Tribunate is pleased. The soldiers are not."}]},
+{"year": 1803, "place": "Paris and the Atlantic", "scene": "harbour", "pose": "stand", "music": "empire", "quote": {"text": "In war, the only thing certain is that nothing is certain.", "by": "attributed to Napoleon"}, "title": "Louisiana, and the English again", "text": "Haiti is lost and Louisiana cannot be defended. Britain is breaking the Peace of Amiens, and France needs money for a war on the Channel.", "choices": [{"label": "Use the money for the invasion of England", "eff": {"mil": 4, "pol": 2, "hp": -3}, "out": "A camp at Boulogne, a hundred thousand men, and a fleet that never comes."}, {"label": "Sell Louisiana to the United States", "eff": {"pol": 4, "mil": 2, "hp": -1}, "out": "Fifteen million dollars, and a continent that stops being French."}, {"label": "Keep Louisiana and defend it", "eff": {"rep": 2, "pol": -3, "hp": -2}, "out": "You keep a colony you cannot reach, and pay for it every year."}]},
+{"year": 1804, "place": "Paris", "scene": "crown", "pose": "cheer", "music": "empire", "quote": {"text": "I found the crown of France in the gutter, and I picked it up with my sword.", "by": "attributed to Napoleon, 1804"}, "title": "The Civil Code, and the crown", "text": "Your lawyers have written a code of laws for France. The Pope has come from Rome to crown an Emperor. The crown is on the altar, and everyone is watching your hands.", "choices": [{"label": "Let the Pope crown you", "eff": {"rep": 4, "pol": 3}, "out": "A proper coronation, and a proper debt to Rome."}, {"label": "Take the crown from the Pope and crown yourself", "eff": {"rep": 7, "pol": 4, "hp": -2}, "out": "You put it on your own head. The crowd roars for twenty minutes.", "req": {"rep": 55}}, {"label": "Stay First Consul", "eff": {"pol": 2, "rep": -2}, "out": "No crown, no Pope, no trouble. And no empire."}]},
+{"year": 1805, "place": "Austerlitz", "scene": "austerlitz", "pose": "march", "music": "empire", "quote": {"text": "The battle of Austerlitz is the most glorious of all that I have fought.", "by": "Army bulletin, 1805"}, "title": "The sun over the frozen ponds", "text": "The allies have left the Pratzen heights to go after your right flank. The sun is coming up through the fog and the ice is groaning under their guns.", "choices": [{"label": "Wait for the sun, then break the centre", "eff": {"mil": 7, "rep": 5, "hp": -3}, "out": "The centre cracks at noon. The allied army stops existing by evening."}, {"label": "Offer a peace conference", "eff": {"pol": 4, "mil": -3}, "out": "They talk for a week, then fight anyway — better prepared."}, {"label": "Charge now, before they see you", "eff": {"mil": 2, "hp": -4, "rep": -2}, "out": "A hard fight into the fog, and a much smaller army at the end of it."}], "mount": true},
+{"year": 1806, "place": "Berlin", "scene": "berlin", "pose": "stand", "music": "empire", "quote": {"text": "England is a nation of shopkeepers.", "by": "attributed to Napoleon, 1806"}, "title": "The Continental System", "text": "You hold Berlin and Europe obeys you. Britain rules the seas and will not come out to fight. There is one weapon left: her trade.", "choices": [{"label": "Invade Russia while they are still weak", "eff": {"mil": 2, "hp": -4, "rep": -2}, "out": "You go east too early, and the east does not end."}, {"label": "Blockade Britain — close every European port", "eff": {"pol": 5, "rep": 3, "hp": -2}, "out": "A continent turned into a wall. It costs you as much as it costs them."}, {"label": "Make peace with Britain", "eff": {"pol": 3, "rep": -3}, "out": "The merchants of Paris are delighted. The army is not."}]},
+{"year": 1807, "place": "Tilsit", "scene": "berlin", "pose": "stand", "music": "empire", "quote": {"text": "I love power. But it is as an artist that I love it.", "by": "attributed to Napoleon"}, "title": "Two emperors on a raft", "text": "The Tsar of Russia has lost his army and you have lost nothing. You meet on a raft in the Niemen and talk for an hour without secretaries.", "choices": [{"label": "Ask only for peace and go home", "eff": {"pol": 3, "hp": 1}, "out": "A modest treaty, and a frontier that stays quiet."}, {"label": "Offer the Tsar a partnership — divide the world", "eff": {"pol": 5, "rep": 3, "hp": -2}, "out": "Two emperors on a raft, and a peace that lasts five years."}, {"label": "Take Russian land and humiliate him", "eff": {"rep": 2, "pol": -4, "hp": -1}, "out": "You win a province and make an enemy who remembers."}]},
+{"year": 1808, "place": "Spain", "scene": "camp", "pose": "stand", "music": "empire", "quote": {"text": "It is the Spanish ulcer that ruined me.", "by": "attributed to Napoleon, St Helena"}, "title": "The Spanish ulcer", "text": "The Spanish king is your prisoner and your brother is on his throne. The Spanish people have decided otherwise, and they have learned to fight in small bands.", "choices": [{"label": "Take command in Spain yourself", "eff": {"mil": 4, "hp": -4, "rep": 2}, "out": "You win every battle and hold nothing."}, {"label": "Put Joseph on the throne and hold the country", "eff": {"rep": 3, "mil": 2, "hp": -4}, "out": "A war with no front line, no battle and no end."}, {"label": "Give Spain back to its king and get out", "eff": {"pol": 4, "rep": -4}, "out": "You lose a kingdom and save an army."}]},
+{"year": 1809, "place": "Wagram", "scene": "camp", "pose": "march", "music": "empire", "quote": {"text": "Death is nothing; but to live defeated and inglorious is to die daily.", "by": "attributed to Napoleon"}, "title": "Wagram, and a new empress", "text": "Austria rises again and you beat her at Wagram, on a battlefield you should not have won. The Habsburgs offer you their daughter.", "choices": [{"label": "Marry Marie Louise of Austria", "eff": {"pol": 5, "rep": 3, "hp": -2}, "out": "An archduchess in the Tuileries, and an heir on the way."}, {"label": "Take Vienna's treasure and go home", "eff": {"pol": 3, "mil": 1, "hp": -2}, "out": "The money is real; the peace is not."}, {"label": "Refuse — you will not marry your enemy", "eff": {"rep": 2, "pol": -3}, "out": "You stay a soldier. Europe stays a battlefield."}], "mount": true},
+{"year": 1810, "place": "Paris", "scene": "crown", "pose": "stand", "music": "empire", "quote": {"text": "Four hostile newspapers are more to be feared than a thousand bayonets.", "by": "attributed to Napoleon"}, "title": "A Habsburg in the Tuileries", "text": "The marriage is celebrated with a ball that costs a year of a village's harvest. The old revolutionaries are uneasy, and so are you.", "choices": [{"label": "Cancel the celebrations and pay the soldiers", "eff": {"rep": 3, "pol": -2, "hp": 1}, "out": "The army is paid. The court is bored."}, {"label": "Keep the empress, ignore the alliance", "eff": {"pol": 1, "rep": 2}, "out": "A beautiful wedding and a useless treaty."}, {"label": "Make the marriage a real alliance", "eff": {"pol": 5, "rep": 2, "hp": -1}, "out": "Austria becomes a partner instead of an enemy. For a while."}]},
+{"year": 1811, "place": "Paris", "scene": "paris", "pose": "stand", "music": "empire", "quote": {"text": "A throne is only a bench covered with velvet.", "by": "attributed to Napoleon"}, "title": "The King of Rome", "text": "A son is born and the guns fire a hundred and one times. You have an heir, an empire, and an army that has been marching for twenty years.", "choices": [{"label": "Give him the best tutors in Europe", "eff": {"pol": 4, "rep": 2}, "out": "Languages, mathematics, and the history of your own career."}, {"label": "Raise the boy as a soldier first", "eff": {"mil": 3, "rep": 2, "hp": -1}, "out": "He is given a regiment before he can walk."}, {"label": "Take a year off for the family", "eff": {"hp": 4, "pol": -2}, "out": "You are happier. The empire is quieter. Both of these are temporary."}]},
+{"year": 1812, "place": "Russia", "scene": "russia", "pose": "march", "music": "russia", "quote": {"text": "From the sublime to the ridiculous is but a step.", "by": "attributed to Napoleon, 1812"}, "title": "Moscow is on fire", "text": "The city is empty and burning. The Tsar will not answer a letter. The first snow has already fallen, and it is not yet the worst snow.", "choices": [{"label": "Burn what you cannot carry and run for home", "eff": {"hp": -4, "mil": 1, "rep": -4}, "out": "A running army arrives. A retreating army is another thing."}, {"label": "Turn back now, at Smolensk", "eff": {"mil": -2, "hp": -3, "rep": 2}, "out": "The retreat is early and ugly — and most of your army lives."}, {"label": "Push on and wait for the Tsar to sue for peace", "eff": {"hp": -4, "pol": -3, "rep": -2}, "out": "You wait five weeks in a burnt city while the winter waits with you."}]},
+{"year": 1813, "place": "Leipzig", "scene": "camp", "pose": "stand", "music": "russia", "quote": {"text": "Impossible is a word to be found only in the dictionary of fools.", "by": "attributed to Napoleon"}, "title": "The Battle of the Nations", "text": "Every power in Europe is on one field, and the numbers are against you. Your allies change sides in the middle of the battle.", "choices": [{"label": "Call on the people of France to rise", "eff": {"rep": 4, "pol": 2, "hp": -4}, "out": "The levée comes, the veterans come, and the country is still yours."}, {"label": "Withdraw across the Rhine in good order", "eff": {"mil": 2, "hp": -2, "rep": -2}, "out": "You save what is left of the army for next year."}, {"label": "Stand and fight the combined armies", "eff": {"mil": 4, "rep": 3, "hp": -4}, "out": "Six hundred thousand men on one field. You lose, but you are not broken."}], "mount": true},
+{"year": 1814, "place": "Fontainebleau", "scene": "elba", "pose": "sit", "music": "elba", "quote": {"text": "Fortune is a woman; I have always treated her as such.", "by": "attributed to Napoleon"}, "title": "The carriage to Elba", "text": "Paris has fallen and your own marshals have stopped fighting. A carriage waits in the courtyard to take you to a small island and a small pension.", "choices": [{"label": "Abdicate to Elba", "eff": {"hp": 3, "rep": -4}, "out": "You sign, and you keep your life and your library."}, {"label": "Fight on in Paris", "eff": {"rep": 4, "hp": -5, "mil": 1}, "out": "You fight to the edge of the city before the gates close."}, {"label": "Take poison", "eff": {"hp": -10, "rep": 2}, "out": "You take it, and your body refuses to let you go."}]},
+{"year": 1815, "place": "Waterloo", "scene": "waterloo", "pose": "stand", "music": "empire", "quote": {"text": "Death is nothing, but to live defeated and inglorious is to die daily.", "by": "attributed to Napoleon"}, "title": "The last gamble", "text": "You are back from Elba with an army and a hundred days. The Prussians are three hours away and the rain has stopped. The ground is soft, the clock is running.", "choices": [{"label": "Wait for the ground to dry", "eff": {"hp": -4, "rep": -4}, "out": "You wait. The Prussians do not."}, {"label": "Attack now, before the Prussians arrive", "eff": {"mil": 5, "hp": -4, "rep": 4}, "out": "You break the centre at last — with an hour left to spend."}, {"label": "Refuse the campaign — stay on Elba", "eff": {"hp": 3, "rep": -3}, "out": "You grow old on an island with a garden and no cannon."}], "mount": true},
+{"year": 1817, "place": "St Helena", "scene": "sthelena", "pose": "sit", "music": "sthelena", "quote": {"text": "What a novel my life has been!", "by": "attributed to Napoleon, St Helena"}, "title": "The memoirs", "text": "A rock in the South Atlantic, a cold house, a small garden and a secretary with a pen. The world has been told a story about you by your enemies. You have one to tell back.", "choices": [{"label": "Dictate your memoirs", "eff": {"rep": 6, "hp": -2}, "out": "Nine volumes, a young secretary, and a version of you that outlives you."}, {"label": "Stare at the ocean", "eff": {"hp": 3}, "out": "The island is very quiet. You stop counting the days."}, {"label": "Write a letter to your son", "eff": {"pol": 3, "hp": 1}, "out": "You tell him what you would do differently. He will read it all his life."}]},
+{"year": 1821, "place": "St Helena", "scene": "sthelena", "pose": "sit", "music": "sthelena", "quote": {"text": "France, the army, the head of the army, Josephine.", "by": "the last words, 5 May 1821"}, "title": "5 May 1821", "text": "Your stomach has been wrong for years and the doctors have run out of ideas. The bed, the room, the rain on the roof: the last of it.", "choices": [{"label": "Dictate your will to the last sentence", "eff": {"rep": 4, "hp": -2}, "out": "The words are written down. The last of them is a name."}, {"label": "Ask for the Last Sacraments", "eff": {"pol": 2, "rep": 1}, "out": "The priest comes. The room is quiet."}, {"label": "Say nothing and look out of the window", "eff": {"hp": 1}, "out": "The garden, the rain, the island. Then it is over."}]}
+];
+const LIFE_CARDS = [
+{"title": "A doctor wants to bleed you", "text": "You have a fever and the physician has a basin and a small knife.", "choices": [{"label": "Submit to the bleeding", "eff": {"hp": -4, "mil": 1}, "out": "You are pale for a week and the fever leaves anyway."}, {"label": "Refuse, and drink the broth instead", "eff": {"hp": 3}, "out": "You sleep for two days and wake up hungry."}]},
+{"title": "A letter from Corsica", "text": "Your mother writes: the roof leaks, the olive trees are old, and she is not getting younger.", "choices": [{"label": "Write a long letter back", "eff": {"hp": 3, "rep": 1}, "out": "You write four pages. She keeps them in the family box."}, {"label": "Send money and no words", "eff": {"pol": 1, "hp": -1}, "out": "The roof is mended. The letter is not answered."}]},
+{"title": "Josephine has run up debts again", "text": "The merchants of Paris are at the door of the household with their bills.", "choices": [{"label": "Pay them quietly", "eff": {"pol": 3, "hp": -2}, "out": "The bills vanish and so does a year of your income."}, {"label": "Send the bill to the treasury", "eff": {"rep": -2, "pol": 1}, "out": "The ministers pay. The ministers remember."}]},
+{"title": "A young officer challenges you to a duel", "text": "He has said something about your family in the mess, loudly, after wine.", "choices": [{"label": "Accept the duel", "eff": {"rep": 4, "hp": -4}, "out": "Two shots. One grazed shoulder. He apologises for the rest of his life."}, {"label": "Laugh, and promote him", "eff": {"pol": 3, "rep": 1}, "out": "He is your man from that moment on."}]},
+{"title": "Your horse throws you", "text": "On the parade ground, in front of the whole regiment, on a wet morning.", "choices": [{"label": "Mount again at once", "eff": {"mil": 3, "hp": -3}, "out": "You ride back to the front of the line. Nobody mentions it again."}, {"label": "Rest for a week", "eff": {"hp": 3}, "out": "Your back heals and the story gets a little better in the telling."}]},
+{"title": "A painter asks to paint your portrait", "text": "He wants you sitting still for six hours a day, for three weeks.", "choices": [{"label": "Sit for it", "eff": {"rep": 4, "hp": -1}, "out": "The portrait hangs in every print shop in Europe by the next year."}, {"label": "Send him away", "eff": {"mil": 2}, "out": "You use the three weeks on the map instead."}]},
+{"title": "A spy offers you a map of Vienna", "text": "He wants money. The map is either real, or a very good copy.", "choices": [{"label": "Buy it", "eff": {"mil": 3, "pol": -1}, "out": "It is real. So is the scandal when the story leaks."}, {"label": "Have him arrested", "eff": {"pol": 3}, "out": "He talks for two days and the map turns out to be useless."}]},
+{"title": "Your old schoolteacher asks for a pension", "text": "The priest who taught you mathematics is old and has nothing.", "choices": [{"label": "Grant it", "eff": {"rep": 3, "pol": 1}, "out": "He gets a small pension and a letter you write yourself."}, {"label": "Refuse — the state has no money", "eff": {"mil": 1, "rep": -1}, "out": "He goes back to his village. The arithmetic is still in your head."}]},
+{"title": "The bread in the camp is mouldy", "text": "The quartermaster shrugs. The men are looking at your table.", "choices": [{"label": "Eat it with the men", "eff": {"rep": 4, "hp": -3}, "out": "You chew it in front of the line and they never forget it."}, {"label": "Order fresh bread for the whole camp", "eff": {"pol": 1, "hp": 1}, "out": "It arrives at dawn, two days late and half burnt."}]},
+{"title": "You cannot sleep before the battle", "text": "The map is on the table and the candle is nearly out.", "choices": [{"label": "Go over the plan again", "eff": {"mil": 3, "hp": -2}, "out": "You find a mistake at three in the morning. It matters."}, {"label": "Sleep until dawn", "eff": {"hp": 3}, "out": "You wake with a clear head and a plan that already works."}]}
+];
+
+/* Small "life between battles" cards — drawn at random, each at most once. */
+
+
+/* ------------------------------------------------------------------ state */
+const stats = { mil:0, pol:0, rep:0, hp:0 };
+let idx = -1;            // chapter index
+let lifeDeck = [];
+let curCard = null;      // the life card on screen, if any
+let phase = 'start';     // start | choice | result | end
+let lastDelta = {};
+let best = loadBest();
+
+/* ---------------------------------------------------------------- helpers */
+const clamp = (v,a,b)=> v<a?a:v>b?b:v;
+function loadBest(){ try { return parseInt(localStorage.getItem('napoleon-life-sjr.best')||'0',10)||0; } catch(e){ return 0; } }
+function saveBest(v){ try { localStorage.setItem('napoleon-life-sjr.best', String(v)); } catch(e){} }
+
+const $ = (id)=> document.getElementById(id);
+const el = {
+  year:$('hYear'), place:$('hPlace'), age:$('hAge'),
+  vMil:$('vMil'), vPol:$('vPol'), vRep:$('vRep'), vHp:$('vHp'),
+  bMil:$('bMil').firstElementChild, bPol:$('bPol').firstElementChild,
+  bRep:$('bRep').firstElementChild, bHp:$('bHp').firstElementChild,
+  title:$('ptitle'), text:$('ptext'), choices:$('choices'), deltas:$('deltas'),
+  overlay:$('overlay'), card:$('card')
+};
+const qBox = document.getElementById('quote');
+const qText = document.getElementById('qtext');
+const qBy = document.getElementById('qby');
+const btnSound = document.getElementById('btnSound');
+const btnVoice = document.getElementById('btnVoice');
+function showQuote(q){
+  if (!q || !q.text){ qBox.classList.add('off'); qText.textContent = ''; qBy.textContent = ''; return; }
+  qBox.classList.remove('off');
+  qText.textContent = '\u201C' + q.text + '\u201D';
+  qBy.textContent = q.by || '';
+}
+function syncAudioButtons(){
+  btnSound.textContent = AUDIO.on ? 'SOUND ON' : 'SOUND OFF';
+  btnSound.classList.toggle('off', !AUDIO.on);
+  btnVoice.textContent = AUDIO.voice ? 'VOICE ON' : 'VOICE OFF';
+  btnVoice.classList.toggle('off', !AUDIO.voice);
+}
+
+/* ------------------------------------------------------------------ HUD */
+function paintStats(){
+  el.vMil.textContent = stats.mil; el.vPol.textContent = stats.pol;
+  el.vRep.textContent = stats.rep; el.vHp.textContent = stats.hp;
+  el.bMil.style.width = clamp(stats.mil,0,100) + '%';
+  el.bPol.style.width = clamp(stats.pol,0,100) + '%';
+  el.bRep.style.width = clamp(stats.rep,0,100) + '%';
+  el.bHp.style.width  = clamp(stats.hp,0,100) + '%';
+}
+function setHeader(year, place){
+  el.year.textContent = year;
+  el.place.textContent = place;
+  el.age.textContent = 'AGE ' + (year - TUNE.birth);
+}
+
+/* ---------------------------------------------------------------- flow */
+function newLife(){
+  ensureAudio();
+  hush();
+  stats.mil = TUNE.start.mil; stats.pol = TUNE.start.pol;
+  stats.rep = TUNE.start.rep; stats.hp  = TUNE.start.hp;
+  idx = -1;
+  lifeDeck = LIFE_CARDS.slice().sort(()=> Math.random() - 0.5);
+  curCard = null; lastDelta = {};
+  paintStats();
+  el.overlay.style.display = 'none';
+  phase = 'choice';
+  advance();
+}
+
+function advance(){
+  idx++;
+  if (idx >= CHAPTERS.length) return showEnding('old');
+  if (idx > 0 && idx % TUNE.lifeCardEvery === 0 && lifeDeck.length){
+    return showLifeCard();
+  }
+  showChapter(idx);
+}
+
+function showChapter(i){
+  const c = CHAPTERS[i];
+  curCard = null;
+  setHeader(c.year, c.place);
+  scene.set(c.scene, c.pose);
+  scene.outfit = outfitFor(c.year);
+  scene.mount = !!c.mount;
+  scene.mountAmt = c.mount ? 1 : 0;
+  scene.horseOut = 0;
+  scene.dismounting = false;
+  setMusic(c.music || 'empire');
+  el.title.textContent = c.title;
+  el.text.textContent = c.text;
+  showQuote(c.quote);
+  renderChoices(c.choices);
+  phase = 'choice';
+  sfx('page');
+  hush();
+  if (c.quote) speak(speechFor(c, i));
+}
+
+function showLifeCard(){
+  const card = lifeDeck.pop();
+  curCard = card;
+  const y = CHAPTERS[Math.min(idx, CHAPTERS.length-1)].year;
+  setHeader(y, 'Between battles');
+  scene.mount = false;
+  scene.mountAmt = 0;
+  scene.horseOut = 0;
+  scene.dismounting = false;
+  el.title.textContent = card.title;
+  el.text.textContent = card.text;
+  showQuote(null);
+  renderChoices(card.choices);
+  phase = 'choice';
+  sfx('page');
+  hush();
+}
+
+function renderChoices(choices){
+  el.deltas.innerHTML = '';
+  el.choices.innerHTML = '';
+  choices.forEach((ch, i) => {
+    const b = document.createElement('button');
+    b.className = 'choice';
+    b.type = 'button';
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = String(i + 1);
+    const lab = document.createElement('span');
+    lab.textContent = ch.label;
+    b.appendChild(num); b.appendChild(lab);
+    let locked = false;
+    if (ch.req){
+      for (const k in ch.req){
+        if (stats[k] < ch.req[k]) locked = true;
+      }
+      if (locked){
+        b.disabled = true;
+        const rq = document.createElement('span');
+        rq.className = 'req';
+        rq.textContent = Object.keys(ch.req).map(k=> k.toUpperCase() + ' ' + ch.req[k]).join(' ');
+        b.appendChild(rq);
+      }
+    }
+    if (!locked) b.addEventListener('click', ()=> choose(ch));
+    el.choices.appendChild(b);
+  });
+}
+
+function choose(ch){
+  if (phase !== 'choice') return;
+  phase = 'result';
+  lastDelta = {};
+  for (const k in ch.eff){
+    const before = stats[k];
+    stats[k] = clamp(stats[k] + ch.eff[k], 0, TUNE.maxStat);
+    lastDelta[k] = stats[k] - before;
+  }
+  paintStats();
+  scene.react();
+  scene.dismount();
+  hush();
+  const ups = Object.keys(lastDelta).filter(k => lastDelta[k] > 0).length;
+  const downs = Object.keys(lastDelta).filter(k => lastDelta[k] < 0).length;
+  sfx(downs > ups ? 'down' : 'up');
+
+  el.choices.innerHTML = '';
+  el.title.textContent = ch.out;
+  el.text.textContent = '';
+  el.deltas.innerHTML = '';
+  ['mil','pol','rep','hp'].forEach(k => {
+    const d = lastDelta[k];
+    if (!d) return;
+    const s = document.createElement('span');
+    s.className = 'delta ' + (d > 0 ? 'up' : 'down');
+    s.textContent = (d > 0 ? '+' : '') + d + ' ' + k.toUpperCase();
+    el.deltas.appendChild(s);
+  });
+
+  const b = document.createElement('button');
+  b.id = 'continue';
+  b.type = 'button';
+  b.textContent = 'CONTINUE';
+  b.addEventListener('click', afterResult);
+  el.choices.appendChild(b);
+  phase = 'result';
+}
+
+function afterResult(){
+  if (phase !== 'result') return;
+  if (stats.hp <= 0) return showEnding('death');
+  if (stats.rep <= 0) return showEnding('disgrace');
+  phase = 'choice';
+  if (curCard){ curCard = null; showChapter(idx); }
+  else advance();
+}
+
+function legacyScore(){
+  return Math.round(stats.mil*TUNE.legacy.mil + stats.pol*TUNE.legacy.pol + stats.rep*TUNE.legacy.rep);
+}
+function rankOf(v){
+  if (v >= 75) return 'EMPEROR OF EUROPE';
+  if (v >= 60) return 'A NAME IN EVERY HISTORY BOOK';
+  if (v >= 45) return 'A FAMOUS NAME';
+  if (v >= 30) return 'A FOOTNOTE';
+  return 'FORGOTTEN';
+}
+
+function showEnding(cause){
+  phase = 'end';
+  hush();
+  setMusic('sthelena');
+  const legacy = legacyScore();
+  const won = cause === 'old' && legacy >= TUNE.winLegacy;
+  if (legacy > best){ best = legacy; saveBest(best); }
+  const age = cause === 'old' ? 51 : Math.min(51, CHAPTERS[Math.min(idx, CHAPTERS.length-1)].year - TUNE.birth);
+  const place = CHAPTERS[Math.min(idx, CHAPTERS.length-1)].place;
+
+  let head, body;
+  if (cause === 'death'){
+    head = 'YOU DIE AT ' + age;
+    body = 'Your body gives out at ' + place + '. The century goes on without you, and mostly does not notice.';
+  } else if (cause === 'disgrace'){
+    head = 'YOU FALL AT ' + age;
+    body = 'Your enemies at ' + place + ' have their own version of your life, and they print it first.';
+  } else if (won){
+    head = 'INTO THE HISTORY BOOKS';
+    body = '1821. You die on St Helena, aged 51. The memoirs are on the table, and the name is on every wall in Europe.';
+  } else {
+    head = 'THE HISTORY BOOKS CLOSE';
+    body = '1821. You die on St Helena, aged 51 — a soldier history quietly lets go of. ' + TUNE.winLegacy + ' legacy was needed; you reached ' + legacy + '.';
+  }
+
+  scene.set(cause === 'old' ? 'sthelena' : (scene.key || 'sthelena'), 'sit');
+  scene.outfit = 'emperor';
+  scene.mount = false;
+  scene.mountAmt = 0;
+  scene.horseOut = 0;
+  scene.dismounting = false;
+
+  el.card.innerHTML = '';
+  const pc = document.createElement('canvas');
+  pc.id = 'portrait';
+  drawPortrait(pc, scene.outfit || 'emperor');
+  el.card.appendChild(pc);
+  const h = document.createElement('h1'); h.textContent = head;
+  const tag = document.createElement('p'); tag.className = 'tag';
+  tag.textContent = cause === 'old' ? '1769 — 1821' : 'A LIFE CUT SHORT';
+  const p = document.createElement('p'); p.textContent = body;
+  const rk = document.createElement('div'); rk.className = 'rank'; rk.textContent = rankOf(legacy);
+  const lg = document.createElement('div'); lg.className = 'legacy';
+  lg.textContent = 'LEGACY ' + legacy + ' / 100' + (won ? '  ·  WIN' : '  ·  ' + TUNE.winLegacy + ' NEEDED');
+  const fin = document.createElement('div'); fin.className = 'final';
+  fin.textContent = 'MIL ' + stats.mil + ' · POL ' + stats.pol + ' · REP ' + stats.rep + ' · HP ' + stats.hp;
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.textContent = 'LIVE ANOTHER LIFE';
+  btn.addEventListener('click', newLife);
+  const ft = document.createElement('div'); ft.className = 'foot';
+  ft.textContent = 'Best legacy: ' + best;
+
+  [h, tag, p, rk, lg, fin, btn, ft].forEach(n => el.card.appendChild(n));
+  el.overlay.style.display = 'flex';
+  sfx(won ? 'win' : 'lose');
+  speak(head + '. ' + body + (won
+    ? ' Let it be written, let it be read, and let it never be forgotten: I was a man who took a revolution in his hands and made of it an empire.'
+    : ' And so the world moves on, as the world always does, and the name that once made kings tremble is left to the wind and the rain and the silence of the years.'));
+}
+
+/* --------------------------------------------------------------- title */
+function titleScreen(){
+  phase = 'start';
+  stats.mil = TUNE.start.mil; stats.pol = TUNE.start.pol;
+  stats.rep = TUNE.start.rep; stats.hp  = TUNE.start.hp;
+  paintStats();
+  setHeader(1769, 'Ajaccio');
+  scene.set('corsica', 'stand');
+  scene.outfit = 'cadet';
+  scene.mount = false;
+  scene.mountAmt = 0;
+  scene.horseOut = 0;
+  scene.dismounting = false;
+  setMusic('corsica');
+  showQuote(null);
+  el.title.textContent = 'NAPOLEON\'S LIFE SIMULATOR';
+  el.text.textContent = 'One life. 1769 to 1821. Thirty moments that decide what kind of man — and what kind of legend — you become.';
+  el.choices.innerHTML = '';
+  el.deltas.innerHTML = '';
+
+  el.card.innerHTML = '';
+  const h = document.createElement('h1'); h.textContent = "NAPOLEON'S LIFE SIMULATOR";
+  const tag = document.createElement('p'); tag.className = 'tag'; tag.textContent = "SJR'S STICKMAN EDITION";
+  const p = document.createElement('p');
+  p.textContent = 'Choose one life to live: Corsican boy, cadet, gunner, general, Emperor — or the man who was none of those. Thirty chapters from the birth in Ajaccio to the death on St Helena, each with its own music, a quote from Napoleon, and a voice that reads it. Every choice moves your Military, Politics, Reputation and Health. Reach 1821 with a legacy of 65 to get into the history books.';
+  const p2 = document.createElement('p');
+  p2.textContent = 'Click a choice, or press 1–4. Enter continues. M toggles sound, V toggles the voice.';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.textContent = 'BEGIN YOUR LIFE';
+  btn.addEventListener('click', newLife);
+  const ft = document.createElement('div'); ft.className = 'foot';
+  ft.textContent = 'Best legacy: ' + best;
+  [h, tag, p, p2, btn, ft].forEach(n => el.card.appendChild(n));
+  el.overlay.style.display = 'flex';
+}
+
+/* ---------------------------------------------------------------- scene */
+const cv = document.getElementById('scene');
+const ctx = cv.getContext('2d');
+const SW = 900, SH = 380;
+let DPR = 1;
+function fit(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(SW * DPR);
+  cv.height = Math.round(SH * DPR);
+}
+window.addEventListener('resize', fit);
+fit();
+
+const SC = {
+  corsica:   { kind:'sea',       sky:['#2f5f7d','#a8cfd6'], sea:'#2f6b84', hill:'#3d5a44', ground:'#6f6a4a', pose:'stand' },
+  brienne:   { kind:'school',    sky:['#5b6f86','#cbc4a9'], ground:'#6d6b4b', pose:'march' },
+  paris:     { kind:'city',      sky:['#26304a','#e0a05c'], ground:'#33322f', pose:'stand' },
+  toulon:    { kind:'harbour',   sky:['#3f5f77','#d6b17a'], sea:'#2f566d', ground:'#4a4a44', pose:'cheer' },
+  italy:     { kind:'bridge',    sky:['#587ea6','#d8c79a'], river:'#5b7f9c', stone:'#9c9078', pose:'march' },
+  egypt:     { kind:'pyramids',  sky:['#c98a3e','#f2d68d'], ground:'#c6a35e', pose:'stand' },
+  coup:      { kind:'city',      sky:['#2b2b40','#8a6a5a'], ground:'#37312c', pose:'cheer' },
+  crown:     { kind:'cathedral', sky:['#2b2a3e','#7a6a8a'], ground:'#3a3a44', pose:'cheer' },
+  austerlitz:{ kind:'battle',    sky:['#8fb3d9','#f6e3b0'], ground:'#cfd8e0', pose:'march' },
+  berlin:    { kind:'gate',      sky:['#4a5a70','#b8bcc4'], ground:'#55585c', pose:'stand' },
+  russia:    { kind:'snow',      sky:['#7f8ea3','#dfe6ec'], ground:'#e8eef4', pose:'march' },
+  elba:      { kind:'island',    sky:['#3f6e8c','#cfe3e8'], sea:'#2f6b84', hill:'#4a6048', ground:'#6f6a4a', pose:'sit' },
+  waterloo:  { kind:'hill',      sky:['#4b5560','#9aa4ac'], ground:'#4a5a3a', pose:'stand' },
+  sthelena:  { kind:'rock',      sky:['#41586e','#a8bcc6'], sea:'#3b5a6b', ground:'#4a5158', pose:'sit' },
+  camp:      { kind:'camp',      sky:['#5a6a7a','#c9b48a'], ground:'#5e6a45', pose:'stand' }
+};
+
+const KIND = {
+  sea(sc, t){
+    const hz = SH*0.60;
+    ctx.fillStyle = 'rgba(255,246,214,0.92)';
+    ctx.beginPath(); ctx.arc(720, 84, 34, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = sc.hill;
+    ctx.beginPath(); ctx.moveTo(0, hz);
+    for (let x=0; x<=SW; x+=40) ctx.lineTo(x, hz - 16 - 26*Math.abs(Math.sin(x*0.008)));
+    ctx.lineTo(SW, hz); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = sc.sea; ctx.fillRect(0, hz, SW, SH-hz);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2;
+    for (let i=0;i<8;i++){
+      const y = hz + 14 + i*22;
+      ctx.beginPath();
+      for (let x=0; x<=SW; x+=24) ctx.lineTo(x, y + Math.sin(x*0.02 + t*1.6 + i)*2.5);
+      ctx.stroke();
+    }
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, SH*0.80, SW, SH*0.20);
+  },
+  school(sc, t){
+    const gy = SH*0.74;
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, gy, SW, SH-gy);
+    ctx.fillStyle = '#8c8574';
+    ctx.fillRect(250, 150, 400, 132);
+    ctx.beginPath(); ctx.moveTo(238, 152); ctx.lineTo(450, 86); ctx.lineTo(662, 152); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2b2a24';
+    for (let r=0;r<2;r++) for (let c=0;c<6;c++) ctx.fillRect(286 + c*60, 182 + r*50, 30, 30);
+    ctx.fillRect(428, 224, 44, 58);
+  },
+  harbour(sc, t){
+    const hz = SH*0.56;
+    ctx.fillStyle = sc.sea; ctx.fillRect(0, hz, SW, SH-hz);
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, SH*0.78, SW, SH*0.22);
+    for (let i=0;i<3;i++){
+      const x = 520 + i*128, y = hz + 22 + i*8;
+      ctx.fillStyle = '#22272e';
+      ctx.beginPath(); ctx.moveTo(x-38,y); ctx.lineTo(x+38,y); ctx.lineTo(x+26,y+16); ctx.lineTo(x-26,y+16);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#22272e'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y-66); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y-62); ctx.lineTo(x+30, y-16); ctx.stroke();
+    }
+  },
+  city(sc, t){
+    const gy = SH*0.80;
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, gy, SW, SH-gy);
+    let seed = 7;
+    const rnd = ()=> (seed = (seed*1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let i=0;i<18;i++){
+      const w = 42 + rnd()*46, h = 60 + rnd()*140, x = i*52 - 12;
+      ctx.fillStyle = 'rgba(16,16,24,0.92)';
+      ctx.fillRect(x, gy-h, w, h);
+      ctx.fillStyle = 'rgba(255,200,110,0.5)';
+      for (let k=0;k<4;k++) if (rnd() > 0.45) ctx.fillRect(x+8 + (k%2)*20, gy-h+14 + Math.floor(k/2)*26, 8, 12);
+    }
+  },
+  bridge(sc, t){
+    const ry = SH*0.66;
+    ctx.fillStyle = sc.river; ctx.fillRect(0, ry, SW, SH-ry);
+    ctx.fillStyle = sc.stone; ctx.fillRect(0, ry-48, SW, 48);
+    ctx.fillStyle = sc.river;
+    for (let i=0;i<5;i++){ ctx.beginPath(); ctx.arc(90 + i*180, ry, 62, Math.PI, 0); ctx.fill(); }
+    ctx.fillStyle = '#7d745f'; ctx.fillRect(0, ry-58, SW, 12);
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.lineWidth = 2;
+    for (let i=0;i<4;i++){
+      const y = ry + 20 + i*24;
+      ctx.beginPath();
+      for (let x=0; x<=SW; x+=24) ctx.lineTo(x, y + Math.sin(x*0.02 + t*1.4 + i)*2.5);
+      ctx.stroke();
+    }
+  },
+  pyramids(sc, t){
+    const gy = SH*0.76;
+    ctx.fillStyle = 'rgba(255,236,170,0.9)';
+    ctx.beginPath(); ctx.arc(700, 108, 44, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#b98a4a';
+    ctx.beginPath(); ctx.moveTo(110, gy); ctx.lineTo(300, gy-176); ctx.lineTo(490, gy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#a87c40';
+    ctx.beginPath(); ctx.moveTo(400, gy); ctx.lineTo(530, gy-122); ctx.lineTo(660, gy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c1944f';
+    ctx.beginPath(); ctx.moveTo(620, gy); ctx.lineTo(702, gy-84); ctx.lineTo(784, gy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, gy, SW, SH-gy);
+  },
+  cathedral(sc, t){
+    const gy = SH*0.84;
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, gy, SW, SH-gy);
+    ctx.fillStyle = '#3a3550';
+    ctx.fillRect(300, 120, 300, gy-120);
+    ctx.fillRect(268, 58, 92, gy-58);
+    ctx.fillRect(540, 58, 92, gy-58);
+    ctx.fillStyle = '#e9c46a';
+    ctx.beginPath(); ctx.arc(450, 208, 34, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#1d1a2b';
+    ctx.beginPath(); ctx.arc(450, gy, 46, Math.PI, 0); ctx.fill();
+    ctx.fillRect(404, gy-1, 92, 2);
+  },
+  battle(sc, t){
+    const gy = SH*0.70;
+    ctx.fillStyle = 'rgba(255,226,150,0.85)';
+    ctx.beginPath(); ctx.arc(450, 132, 58, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, gy, SW, SH-gy);
+    ctx.strokeStyle = 'rgba(40,50,60,0.6)'; ctx.lineWidth = 2;
+    for (let i=0;i<40;i++){ const x = 30 + i*21; ctx.beginPath(); ctx.moveTo(x, gy-3); ctx.lineTo(x, gy-14); ctx.stroke(); }
+    for (let i=0;i<5;i++){
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.beginPath(); ctx.arc(120 + i*160, gy-42 - (i%2)*18, 26 + (i%3)*8, 0, 6.2832); ctx.fill();
+    }
+  },
+  gate(sc, t){
+    const gy = SH*0.82;
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, gy, SW, SH-gy);
+    ctx.fillStyle = '#6e6a63';
+    ctx.fillRect(296, 146, 308, 22);
+    for (let i=0;i<5;i++) ctx.fillRect(312 + i*64, 168, 34, gy-168);
+    ctx.fillStyle = '#4b4740'; ctx.fillRect(430, 116, 40, 24);
+  },
+  snow(sc, t){
+    const gy = SH*0.72;
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, gy, SW, SH-gy);
+    ctx.fillStyle = '#b9c2cc';
+    for (let i=0;i<3;i++){
+      const x = 150 + i*74;
+      ctx.beginPath(); ctx.arc(x, gy-46, 26, Math.PI, 0); ctx.fill();
+      ctx.fillRect(x-26, gy-46, 52, 46);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i=0;i<70;i++){
+      const x = (i*137 + t*22) % SW;
+      const y = (i*79 + t*62) % SH;
+      ctx.beginPath(); ctx.arc(x, y, 1.6 + (i%3)*0.6, 0, 6.2832); ctx.fill();
+    }
+  },
+  island(sc, t){
+    const hz = SH*0.62;
+    ctx.fillStyle = 'rgba(255,246,214,0.9)';
+    ctx.beginPath(); ctx.arc(700, 88, 32, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = sc.sea; ctx.fillRect(0, hz, SW, SH-hz);
+    ctx.fillStyle = sc.hill;
+    ctx.beginPath(); ctx.moveTo(430, hz); ctx.quadraticCurveTo(580, hz-128, 780, hz); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 2;
+    for (let i=0;i<6;i++){
+      const y = hz + 20 + i*24;
+      ctx.beginPath();
+      for (let x=0; x<=SW; x+=24) ctx.lineTo(x, y + Math.sin(x*0.02 + t*1.5 + i)*2.5);
+      ctx.stroke();
+    }
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, SH*0.80, SW, SH*0.20);
+  },
+  hill(sc, t){
+    const gy = SH*0.70;
+    ctx.fillStyle = sc.ground;
+    ctx.beginPath(); ctx.moveTo(0, SH); ctx.lineTo(0, gy);
+    ctx.quadraticCurveTo(450, gy-92, SW, gy+12); ctx.lineTo(SW, SH); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(200,215,225,0.35)'; ctx.lineWidth = 1.5;
+    for (let i=0;i<60;i++){
+      const x = (i*97 + t*160) % SW, y = (i*61 + t*420) % SH;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x-4, y+14); ctx.stroke();
+    }
+  },
+  camp(sc, t){
+    const gy = SH*0.74;
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, gy, SW, SH-gy);
+    for (let i=0;i<4;i++){
+      const x = 470 + i*112, h = 62 + (i%2)*16;
+      ctx.fillStyle = '#d9d2bd';
+      ctx.beginPath(); ctx.moveTo(x-54, gy); ctx.lineTo(x, gy-h); ctx.lineTo(x+54, gy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#8a8168';
+      ctx.beginPath(); ctx.moveTo(x-10, gy); ctx.lineTo(x, gy-h*0.5); ctx.lineTo(x+10, gy); ctx.closePath(); ctx.fill();
+    }
+    const fx = 372, fy = gy + 34;
+    ctx.fillStyle = 'rgba(255,160,60,' + (0.65 + 0.25*Math.sin(t*6)).toFixed(3) + ')';
+    ctx.beginPath(); ctx.moveTo(fx-11, fy); ctx.lineTo(fx, fy - 24 - 5*Math.sin(t*9)); ctx.lineTo(fx+11, fy); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#3a2c1c'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(fx-14, fy+2); ctx.lineTo(fx+14, fy-4); ctx.moveTo(fx-14, fy-4); ctx.lineTo(fx+14, fy+2); ctx.stroke();
+  },
+  rock(sc, t){
+    const hz = SH*0.60;
+    ctx.fillStyle = sc.sea; ctx.fillRect(0, hz, SW, SH-hz);
+    ctx.fillStyle = '#3a4149';
+    ctx.beginPath(); ctx.moveTo(560, hz+20); ctx.lineTo(640, hz-152); ctx.lineTo(760, hz-62); ctx.lineTo(846, hz+20);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5a5f66'; ctx.fillRect(300, hz-8, 74, 42);
+    ctx.beginPath(); ctx.moveTo(290, hz-8); ctx.lineTo(337, hz-40); ctx.lineTo(384, hz-8); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 2;
+    for (let i=0;i<5;i++){
+      const y = hz + 24 + i*24;
+      ctx.beginPath();
+      for (let x=0; x<=SW; x+=24) ctx.lineTo(x, y + Math.sin(x*0.02 + t*1.4 + i)*2.5);
+      ctx.stroke();
+    }
+    ctx.fillStyle = sc.ground; ctx.fillRect(0, SH*0.80, SW, SH*0.20);
+  }
+};
+
+/* ---- the stickman himself, dressed from the two portraits ----
+   cadet   : the plain blue coat of the school and the early regiment
+   consul  : the red coat, red breeches and white stockings of the First Consul
+   emperor : the dark coat, gold epaulettes and white waistcoat of the Emperor
+   Each outfit also carries its trim, sash and boots. */
+const OUTFIT = {
+  cadet:   { coat:'#2c4a78', trim:'#c9a24a', waist:'#e9e2cc', breech:'#e9e2cc', stock:'#e9e2cc', boot:'#14161a', sash:null, star:false },
+  consul:  { coat:'#b23a24', trim:'#e9c46a', waist:'#f4ecd6', breech:'#b23a24', stock:'#f2ecdb', boot:'#14161a', sash:null, star:false },
+  emperor: { coat:'#1c2438', trim:'#e9c46a', waist:'#f4ecd6', breech:'#f4ecd6', stock:'#f2ecdb', boot:'#14161a', sash:'#b23a24', star:true }
+};
+function outfitFor(year){
+  if (year < 1793) return 'cadet';
+  if (year < 1804) return 'consul';
+  return 'emperor';
+}
+
+/* the horse of the cavalry chapters: a bay with a saddle cloth in the
+   colours of the coat, drawn under the rider */
+function drawHorse(x, y, h, t, moving, alpha){
+  const o = OUTFIT[scene.outfit] || OUTFIT.consul;
+  const g0 = y;
+  const bx = x - h * 0.02, by = y - h * 0.44;
+  const col = '#6d4a2e', dark = '#2a1c12';
+  ctx.save();
+  ctx.globalAlpha = (alpha === undefined ? 1 : alpha);
+  ctx.lineCap = 'round';
+
+  /* tail */
+  ctx.strokeStyle = dark; ctx.lineWidth = h * 0.045;
+  ctx.beginPath();
+  ctx.moveTo(bx - h * 0.30, by - h * 0.06);
+  ctx.quadraticCurveTo(bx - h * 0.46, by + h * 0.04, bx - h * 0.42, by + h * 0.30);
+  ctx.stroke();
+
+  /* legs: back pair first, then front pair */
+  const legs = [[-0.22, 0], [-0.13, 1.1], [0.15, 1.1], [0.23, 0]];
+  for (let i = 0; i < legs.length; i++){
+    const lx = legs[i][0], ph = legs[i][1];
+    const px = bx + lx * h;
+    const swing = (moving ? Math.sin(t * 7 + ph + (i % 2 ? Math.PI : 0)) : Math.sin(t * 1.5 + ph)) * h * (moving ? 0.10 : 0.012);
+    ctx.strokeStyle = col; ctx.lineWidth = h * 0.055;
+    ctx.beginPath(); ctx.moveTo(px, by + h * 0.08); ctx.lineTo(px + swing, g0); ctx.stroke();
+    ctx.fillStyle = dark;
+    ctx.beginPath(); ctx.ellipse(px + swing, g0, h * 0.034, h * 0.016, 0, 0, 6.2832); ctx.fill();
+  }
+
+  /* body */
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.ellipse(bx, by, h * 0.30, h * 0.145, 0, 0, 6.2832); ctx.fill();
+
+  /* neck and head */
+  ctx.beginPath();
+  ctx.moveTo(bx + h * 0.19, by - h * 0.10);
+  ctx.lineTo(bx + h * 0.33, by - h * 0.36);
+  ctx.lineTo(bx + h * 0.45, by - h * 0.31);
+  ctx.lineTo(bx + h * 0.30, by + h * 0.03);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(bx + h * 0.45, by - h * 0.36, h * 0.105, h * 0.062, -0.55, 0, 6.2832);
+  ctx.fill();
+  /* ears */
+  ctx.beginPath();
+  ctx.moveTo(bx + h * 0.40, by - h * 0.44);
+  ctx.lineTo(bx + h * 0.42, by - h * 0.52);
+  ctx.lineTo(bx + h * 0.45, by - h * 0.44);
+  ctx.closePath(); ctx.fill();
+
+  /* mane */
+  ctx.strokeStyle = dark; ctx.lineWidth = h * 0.035;
+  ctx.beginPath();
+  ctx.moveTo(bx + h * 0.22, by - h * 0.14);
+  ctx.lineTo(bx + h * 0.37, by - h * 0.40);
+  ctx.stroke();
+
+  /* saddle cloth in the coat colour, with a gold edge */
+  ctx.fillStyle = o.coat;
+  ctx.beginPath();
+  ctx.moveTo(bx - h * 0.15, by - h * 0.14);
+  ctx.lineTo(bx + h * 0.12, by - h * 0.14);
+  ctx.lineTo(bx + h * 0.11, by + h * 0.06);
+  ctx.lineTo(bx - h * 0.14, by + h * 0.06);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = o.trim; ctx.lineWidth = h * 0.022;
+  ctx.beginPath();
+  ctx.moveTo(bx - h * 0.14, by + h * 0.05);
+  ctx.lineTo(bx + h * 0.11, by + h * 0.05);
+  ctx.stroke();
+
+  /* bridle */
+  ctx.strokeStyle = dark; ctx.lineWidth = h * 0.018;
+  ctx.beginPath();
+  ctx.moveTo(bx + h * 0.44, by - h * 0.33);
+  ctx.lineTo(bx + h * 0.53, by - h * 0.30);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawNapoleon(x, y, s, pose, t, cheer){
+  const o = OUTFIT[scene.outfit] || OUTFIT.consul;
+  const h = 150 * s;
+  const bob = Math.sin(t * 1.8) * 2 * s;
+  const yy = y + bob;
+  const headR = h * 0.085;
+  const sit = (pose === 'sit');
+  const m = sit ? 0 : (scene.mountAmt || 0);      /* 1 = in the saddle, 0 = on his feet */
+  const mounted = m > 0.5;
+  const lw = Math.max(1.4, h * 0.045);
+
+  let hipY, shY, headY;
+  if (sit){ hipY = yy - h * 0.34; shY = hipY - h * 0.30; headY = shY - headR * 1.05; }
+  else {
+    const hipS = yy - h * 0.42, shS = yy - h * 0.70, headS = yy - h + headR;
+    const hipR = yy - h * 0.64, shR = hipR - h * 0.28, headR2 = shR - h * 0.215;
+    hipY  = hipS  + (hipR  - hipS)  * m;
+    shY   = shS   + (shR   - shS)   * m;
+    headY = headS + (headR2 - headS) * m;
+  }
+  const swing = (pose === 'march') ? Math.sin(t * 6) * h * 0.16 : 0;
+
+  if (scene.horseOut < 1) drawHorse(x + scene.horseOut * h * 0.95, yy, h, t, pose === 'march', 1 - scene.horseOut);
+
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  /* a limb: a dark edge first so the white breeches read on snow, then the colour */
+  const seg = (x1, y1, x2, y2, col, w) => {
+    ctx.strokeStyle = 'rgba(16,20,26,0.55)'; ctx.lineWidth = w + lw * 0.9;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  };
+
+  /* coat tails, behind the legs */
+  ctx.fillStyle = o.coat;
+  ctx.beginPath();
+  ctx.moveTo(x - h*0.070, hipY - h*0.02);
+  ctx.lineTo(x + h*0.070, hipY - h*0.02);
+  ctx.lineTo(x + h*0.115, hipY + h*0.20);
+  ctx.lineTo(x + h*0.020, hipY + h*0.17);
+  ctx.lineTo(x - h*0.090, hipY + h*0.22);
+  ctx.closePath(); ctx.fill();
+
+  /* the sword, hanging from the left hip */
+  if (!sit){
+    ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = lw * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x - h*0.095, hipY + h*0.03);
+    ctx.lineTo(x - h*0.205, yy - h*0.05);
+    ctx.moveTo(x - h*0.095, hipY + h*0.03);
+    ctx.lineTo(x - h*0.070, hipY - h*0.035);
+    ctx.stroke();
+  }
+
+  /* legs: breeches, stockings, shoes (a rider's legs are drawn over the horse) */
+  if (mounted){
+    /* nothing here: the near leg is drawn after the coat */
+  } else if (sit){
+    for (const sgn of [-1, 1]){
+      const kx = x + h*0.255, ky = hipY + h*0.10 + sgn*h*0.035;
+      const fx = x + h*0.335, fy = yy;
+      seg(x, hipY, kx, ky, o.breech, lw * 1.7);
+      seg(kx, ky, fx, fy - h*0.03, o.stock, lw * 1.6);
+      ctx.fillStyle = o.boot;
+      ctx.beginPath(); ctx.ellipse(fx + h*0.015, fy - h*0.015, h*0.036, h*0.017, 0, 0, 6.2832); ctx.fill();
+    }
+  } else {
+    for (const sgn of [-1, 1]){
+      const footX = x + sgn * h * 0.052 + sgn * swing;
+      const kneeX = x + sgn * h * 0.046 + sgn * swing * 0.5;
+      const kneeY = (hipY + yy) / 2;
+      seg(x + sgn*h*0.035, hipY, kneeX, kneeY, o.breech, lw * 1.7);
+      seg(kneeX, kneeY, footX, yy, o.stock, lw * 1.6);
+      ctx.fillStyle = o.boot;
+      ctx.beginPath(); ctx.ellipse(footX + sgn*h*0.012, yy, h*0.038, h*0.017, 0, 0, 6.2832); ctx.fill();
+    }
+  }
+
+  /* neck */
+  ctx.strokeStyle = '#f0d6b0'; ctx.lineWidth = lw * 1.25;
+  ctx.beginPath(); ctx.moveTo(x, headY + headR * 0.7); ctx.lineTo(x, shY + h*0.01); ctx.stroke();
+
+  /* coat body */
+  ctx.fillStyle = o.coat;
+  ctx.beginPath();
+  ctx.moveTo(x - h*0.100, shY - h*0.015);
+  ctx.lineTo(x + h*0.100, shY - h*0.015);
+  ctx.lineTo(x + h*0.082, hipY + h*0.055);
+  ctx.lineTo(x - h*0.082, hipY + h*0.055);
+  ctx.closePath(); ctx.fill();
+
+  /* the white waistcoat, a V down the front */
+  ctx.fillStyle = o.waist;
+  ctx.beginPath();
+  ctx.moveTo(x - h*0.048, shY);
+  ctx.lineTo(x + h*0.048, shY);
+  ctx.lineTo(x, hipY + h*0.03);
+  ctx.closePath(); ctx.fill();
+
+  /* the red sash of the Emperor */
+  if (o.sash){
+    ctx.strokeStyle = o.sash; ctx.lineWidth = lw * 0.85;
+    ctx.beginPath();
+    ctx.moveTo(x - h*0.058, shY + h*0.02);
+    ctx.lineTo(x + h*0.055, hipY + h*0.02);
+    ctx.stroke();
+  }
+
+  /* gold lapels and buttons */
+  ctx.strokeStyle = o.trim; ctx.lineWidth = lw * 0.55;
+  ctx.beginPath();
+  ctx.moveTo(x - h*0.062, shY + h*0.005); ctx.lineTo(x, shY + h*0.130);
+  ctx.moveTo(x + h*0.062, shY + h*0.005); ctx.lineTo(x, shY + h*0.130);
+  ctx.stroke();
+  ctx.fillStyle = o.trim;
+  for (let i = 0; i < 3; i++){
+    ctx.beginPath(); ctx.arc(x - h*0.045, shY + h*(0.150 + i*0.060), lw*0.35, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + h*0.045, shY + h*(0.150 + i*0.060), lw*0.35, 0, 6.2832); ctx.fill();
+  }
+
+  /* the star of the Legion of Honour */
+  if (o.star){
+    const sx = x - h*0.055, sy = shY + h*0.060;
+    ctx.fillStyle = '#f6efd9';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++){
+      const a = i * Math.PI / 4, r = (i % 2 === 0) ? h*0.022 : h*0.009;
+      ctx[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a)*r, sy + Math.sin(a)*r);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath(); ctx.arc(sx, sy, h*0.007, 0, 6.2832); ctx.fill();
+  }
+
+  /* epaulettes */
+  ctx.fillStyle = o.trim;
+  ctx.beginPath(); ctx.ellipse(x - h*0.098, shY - h*0.014, h*0.034, h*0.016, 0, 0, 6.2832); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + h*0.098, shY - h*0.014, h*0.034, h*0.016, 0, 0, 6.2832); ctx.fill();
+
+  /* the rider's near leg, over the saddle */
+  if (mounted){
+    seg(x - h*0.020, hipY + h*0.02, x + h*0.100, hipY + h*0.17, o.breech, lw * 1.7);
+    seg(x + h*0.100, hipY + h*0.17, x + h*0.085, hipY + h*0.31, o.stock, lw * 1.6);
+    ctx.fillStyle = o.boot;
+    ctx.beginPath(); ctx.ellipse(x + h*0.090, hipY + h*0.330, h*0.040, h*0.018, 0, 0, 6.2832); ctx.fill();
+  }
+
+  /* arms: sleeves, cuffs, hands */
+  const armOut = h * 0.205, armDown = h * 0.235;
+  const leftHand  = [x - armOut, shY + armDown];
+  const rightHand = cheer ? [x + h*0.20, shY - h*0.30] : [x + armOut + swing*0.5, shY + armDown];
+  seg(x - h*0.085, shY + h*0.020, leftHand[0], leftHand[1], o.coat, lw * 1.5);
+  seg(x + h*0.085, shY + h*0.020, rightHand[0], rightHand[1], o.coat, lw * 1.5);
+  ctx.fillStyle = o.waist;
+  ctx.beginPath(); ctx.arc(leftHand[0], leftHand[1], lw*0.9, 0, 6.2832); ctx.fill();
+  ctx.beginPath(); ctx.arc(rightHand[0], rightHand[1], lw*0.9, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#f0d6b0';
+  ctx.beginPath(); ctx.arc(leftHand[0] - lw*0.5, leftHand[1] + lw*0.5, lw*0.7, 0, 6.2832); ctx.fill();
+  ctx.beginPath(); ctx.arc(rightHand[0] + lw*0.4, rightHand[1] + (cheer ? -lw*0.6 : lw*0.5), lw*0.7, 0, 6.2832); ctx.fill();
+
+  /* head, hair, bicorne */
+  ctx.fillStyle = '#f0d6b0';
+  ctx.beginPath(); ctx.arc(x, headY, headR, 0, 6.2832); ctx.fill();
+  ctx.strokeStyle = '#14181f'; ctx.lineWidth = lw * 0.6;
+  ctx.beginPath(); ctx.arc(x, headY, headR, 0, 6.2832); ctx.stroke();
+  ctx.fillStyle = '#2b2018';
+  ctx.beginPath();
+  ctx.arc(x, headY - headR*0.12, headR*0.97, Math.PI*1.04, Math.PI*1.96);
+  ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = '#14181f';
+  ctx.beginPath();
+  ctx.moveTo(x - headR*2.5, headY - headR*0.45);
+  ctx.lineTo(x, headY - headR*1.85);
+  ctx.lineTo(x + headR*2.5, headY - headR*0.45);
+  ctx.lineTo(x, headY - headR*0.05);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = o.trim; ctx.lineWidth = lw * 0.35;
+  ctx.beginPath();
+  ctx.moveTo(x - headR*2.45, headY - headR*0.45);
+  ctx.lineTo(x, headY - headR*1.82);
+  ctx.lineTo(x + headR*2.45, headY - headR*0.45);
+  ctx.stroke();
+  ctx.fillStyle = '#2f56c8';
+  ctx.beginPath(); ctx.arc(x, headY - headR*0.72, headR*0.36, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#f4ecd6';
+  ctx.beginPath(); ctx.arc(x, headY - headR*0.72, headR*0.18, 0, 6.2832); ctx.fill();
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath(); ctx.arc(x, headY - headR*0.72, headR*0.08, 0, 6.2832); ctx.fill();
+}
+
+/* ---------------------------------------------------------------- portrait
+   A bust of the Emperor for the ending card, in the same flat style. */
+function drawPortrait(pc, outfitKey){
+  const o = OUTFIT[outfitKey] || OUTFIT.emperor;
+  const W = 300, H = 340;
+  pc.width = W; pc.height = H;
+  const g = pc.getContext('2d');
+
+  const bg = g.createRadialGradient(150, 130, 30, 150, 180, 330);
+  bg.addColorStop(0, '#2b3444');
+  bg.addColorStop(1, '#0e1218');
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+
+  /* coat */
+  g.fillStyle = o.coat;
+  g.beginPath();
+  g.moveTo(16, H); g.lineTo(52, 252);
+  g.quadraticCurveTo(100, 214, 150, 214);
+  g.quadraticCurveTo(200, 214, 248, 252);
+  g.lineTo(284, H);
+  g.closePath(); g.fill();
+
+  /* waistcoat */
+  g.fillStyle = o.waist;
+  g.beginPath(); g.moveTo(118, 222); g.lineTo(182, 222); g.lineTo(150, 334); g.closePath(); g.fill();
+
+  /* sash */
+  if (o.sash){
+    g.strokeStyle = o.sash; g.lineWidth = 14;
+    g.beginPath(); g.moveTo(96, 238); g.lineTo(208, 330); g.stroke();
+  }
+
+  /* lapels and buttons */
+  g.strokeStyle = o.trim; g.lineWidth = 5; g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(110, 226); g.lineTo(150, 300);
+  g.moveTo(190, 226); g.lineTo(150, 300);
+  g.stroke();
+  g.fillStyle = o.trim;
+  for (let i = 0; i < 3; i++){
+    g.beginPath(); g.arc(124 - i*4, 248 + i*26, 4, 0, 6.2832); g.fill();
+    g.beginPath(); g.arc(176 + i*4, 248 + i*26, 4, 0, 6.2832); g.fill();
+  }
+
+  /* epaulettes with fringe */
+  g.fillStyle = o.trim;
+  g.beginPath(); g.ellipse(56, 252, 40, 16, -0.30, 0, 6.2832); g.fill();
+  g.beginPath(); g.ellipse(244, 252, 40, 16, 0.30, 0, 6.2832); g.fill();
+  g.strokeStyle = o.trim; g.lineWidth = 3;
+  for (let i = 0; i < 5; i++){
+    g.beginPath(); g.moveTo(28 + i*7, 258 + i*3); g.lineTo(25 + i*7, 274 + i*3); g.stroke();
+    g.beginPath(); g.moveTo(272 - i*7, 258 + i*3); g.lineTo(275 - i*7, 274 + i*3); g.stroke();
+  }
+
+  /* star of the Legion of Honour */
+  if (o.star){
+    const sx = 112, sy = 264;
+    g.fillStyle = '#f6efd9';
+    g.beginPath();
+    for (let i = 0; i < 8; i++){
+      const a = i * Math.PI / 4, r = (i % 2 === 0) ? 15 : 6;
+      g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a)*r, sy + Math.sin(a)*r);
+    }
+    g.closePath(); g.fill();
+    g.fillStyle = '#c0392b';
+    g.beginPath(); g.arc(sx, sy, 4, 0, 6.2832); g.fill();
+  }
+
+  /* neck */
+  g.fillStyle = '#e8c9a0';
+  g.fillRect(128, 188, 44, 46);
+
+  /* head */
+  g.fillStyle = '#f0d6b0';
+  g.beginPath(); g.arc(150, 138, 66, 0, 6.2832); g.fill();
+  g.strokeStyle = '#14181f'; g.lineWidth = 5;
+  g.beginPath(); g.arc(150, 138, 66, 0, 6.2832); g.stroke();
+
+  /* hair */
+  g.fillStyle = '#2b2018';
+  g.beginPath(); g.arc(150, 130, 64, Math.PI*1.02, Math.PI*1.98); g.closePath(); g.fill();
+  g.beginPath(); g.ellipse(88, 152, 8, 20, 0, 0, 6.2832); g.fill();
+  g.beginPath(); g.ellipse(212, 152, 8, 20, 0, 0, 6.2832); g.fill();
+
+  /* face */
+  g.fillStyle = '#14181f';
+  g.beginPath(); g.arc(124, 146, 5.5, 0, 6.2832); g.fill();
+  g.beginPath(); g.arc(176, 146, 5.5, 0, 6.2832); g.fill();
+  g.strokeStyle = '#14181f'; g.lineWidth = 4; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(110, 130); g.lineTo(140, 135); g.moveTo(190, 130); g.lineTo(160, 135); g.stroke();
+  g.beginPath(); g.moveTo(150, 148); g.lineTo(145, 165); g.lineTo(154, 167); g.stroke();
+  g.beginPath(); g.moveTo(136, 181); g.lineTo(164, 181); g.stroke();
+
+  /* bicorne */
+  g.fillStyle = '#14181f';
+  g.beginPath();
+  g.moveTo(14, 106);
+  g.quadraticCurveTo(80, 58, 150, 14);
+  g.quadraticCurveTo(220, 58, 286, 106);
+  g.quadraticCurveTo(150, 92, 14, 106);
+  g.closePath(); g.fill();
+  g.strokeStyle = o.trim; g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(18, 104); g.quadraticCurveTo(80, 56, 150, 16); g.quadraticCurveTo(220, 56, 282, 104);
+  g.stroke();
+  g.fillStyle = '#2f56c8'; g.beginPath(); g.arc(150, 74, 18, 0, 6.2832); g.fill();
+  g.fillStyle = '#f4ecd6'; g.beginPath(); g.arc(150, 74, 9, 0, 6.2832); g.fill();
+  g.fillStyle = '#c0392b'; g.beginPath(); g.arc(150, 74, 4, 0, 6.2832); g.fill();
+
+  /* frame */
+  g.strokeStyle = '#4a4326'; g.lineWidth = 10;
+  g.strokeRect(5, 5, W - 10, H - 10);
+}
+
+const scene = {
+  key: 'corsica',
+  pose: 'stand',
+  outfit: 'cadet',
+  mount: false,
+  mountAmt: 0,        /* 1 = in the saddle, 0 = on his feet */
+  horseOut: 0,        /* 0 = horse beside him, 1 = walked off the field */
+  dismounting: false,
+  reactT: 0,
+  set(k, pose){ this.key = k; this.pose = pose || (SC[k] ? SC[k].pose : 'stand'); this.reactT = 0; },
+  react(){ this.reactT = TUNE.reactTime; },
+  /* the chapter is over: he gets down and the horse walks away */
+  dismount(){
+    if (this.mountAmt > 0 && !this.dismounting){ this.dismounting = true; sfx('hoof'); }
+  }
+};
+
+function renderScene(t){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const sc = SC[scene.key] || SC.corsica;
+  const g = ctx.createLinearGradient(0, 0, 0, SH);
+  g.addColorStop(0, sc.sky[0]); g.addColorStop(1, sc.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, SW, SH);
+
+  (KIND[sc.kind] || KIND.sea)(sc, t);
+
+  const cheer = scene.reactT > 0;
+  drawNapoleon(250, SH*0.90, 1.15, cheer ? 'cheer' : scene.pose, t, cheer);
+
+  // vignette
+  const v = ctx.createRadialGradient(SW/2, SH/2, SH*0.35, SW/2, SH/2, SH*1.0);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, SW, SH);
+}
+
+/* ------------------------------------------------------------- main loop */
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000, 0.25);
+  last = now;
+  if (scene.reactT > 0) scene.reactT = Math.max(0, scene.reactT - dt);
+  if (scene.dismounting){
+    scene.mountAmt = Math.max(0, scene.mountAmt - dt / 0.45);
+    scene.horseOut = Math.min(1, scene.horseOut + dt / 1.15);
+    if (scene.horseOut >= 1){ scene.dismounting = false; scene.mount = false; scene.mountAmt = 0; }
+  }
+  renderScene(now / 1000);
+}
+requestAnimationFrame(frame);
+
+/* ----------------------------------------------------------------- input */
+btnSound.addEventListener('click', () => {
+  AUDIO.on = !AUDIO.on;
+  ensureAudio();
+  syncAudioButtons();
+  if (AUDIO.on) sfx('click');
+});
+btnVoice.addEventListener('click', () => {
+  AUDIO.voice = !AUDIO.voice;
+  ensureAudio();
+  if (!AUDIO.voice) hush();
+  syncAudioButtons();
+  if (AUDIO.voice) speak('The voice is on, and the words of the Emperor shall once again be carried on the wind to every ear that would hear them.');
+});
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key;
+  if (k === 'm' || k === 'M'){ btnSound.click(); return; }
+  if (k === 'v' || k === 'V'){ btnVoice.click(); return; }
+  if (k === 'Enter' || k === ' '){
+    e.preventDefault();
+    if (phase === 'start') newLife();
+    else if (phase === 'result') afterResult();
+    return;
+  }
+  if (phase === 'choice' && k >= '1' && k <= '4'){
+    const btns = el.choices.querySelectorAll('.choice');
+    const b = btns[parseInt(k, 10) - 1];
+    if (b && !b.disabled) b.click();
+  }
+});
+
+/* ----------------------------------------------------------------- start */
+syncAudioButtons();
+titleScreen();
+})();
+</script>
+</body>
+</html>
